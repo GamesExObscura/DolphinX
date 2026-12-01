@@ -23,6 +23,7 @@
 #include "VideoCommon/VideoConfig.h"
 #include "VideoCommon/VideoEvents.h"
 #include "VideoCommon/Widescreen.h"
+#include "VideoCommon/WidescreenHUD.h"
 
 std::unique_ptr<VideoCommon::Presenter> g_presenter;
 
@@ -942,6 +943,14 @@ void Presenter::Present(PresentInfo* present_info)
     // Adjust the source rectangle instead of using an oversized viewport to render the XFB.
     MathUtil::Rectangle<int> render_target_rc = GetTargetRectangle();
     MathUtil::Rectangle<int> render_source_rc = AdjustForCustomCrop(m_xfb_rect);
+    // A frame the CPU drew itself is shown at its 4:3 shape between side bars.
+    if (m_xfb_entry->xfb_from_memory && WidescreenHUD::KeepsMemoryFrames())
+    {
+      const int full_width = render_target_rc.GetWidth();
+      const int width = full_width * 3 / 4;
+      render_target_rc.left += (full_width - width) / 2;
+      render_target_rc.right = render_target_rc.left + width;
+    }
     AdjustRectanglesToFitBounds(&render_target_rc, &render_source_rc, m_backbuffer_width,
                                 m_backbuffer_height);
     RenderXFBToScreen(render_target_rc, m_xfb_entry->texture.get(), render_source_rc);

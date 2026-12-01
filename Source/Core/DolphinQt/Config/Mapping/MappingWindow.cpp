@@ -18,6 +18,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include "Core/ConfigManager.h"
 #include "Core/HotkeyManager.h"
 
 #include "Common/CommonPaths.h"
@@ -53,6 +54,7 @@
 #include "DolphinQt/Config/Mapping/WiimoteEmuGeneral.h"
 #include "DolphinQt/Config/Mapping/WiimoteEmuMotionControl.h"
 #include "DolphinQt/Config/Mapping/WiimoteEmuMotionControlIMU.h"
+#include "DolphinQt/Config/PortLockDialog.h"
 #include "DolphinQt/QtUtils/ModalMessageBox.h"
 #include "DolphinQt/QtUtils/NonDefaultQPushButton.h"
 #include "DolphinQt/QtUtils/QtUtils.h"
@@ -64,6 +66,7 @@
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 #include "InputCommon/ControllerInterface/CoreDevice.h"
 #include "InputCommon/InputConfig.h"
+#include "InputCommon/PortLock.h"
 
 MappingWindow::MappingWindow(QWidget* parent, Type type, int port_num)
     : QDialog(parent), m_port(port_num)
@@ -335,6 +338,8 @@ void MappingWindow::OnLoadProfilePressed()
   ini.Load(profile_path.toStdString());
 
   m_controller->LoadConfig(ini.GetOrCreateSection("Profile"));
+  // A locked port keeps its controller; the profile only brings the mapping.
+  m_config->ApplyPortLock(GetPort());
   m_controller->UpdateReferences(g_controller_interface);
   m_controller->GetConfig()->GenerateControllerTextures();
 
@@ -378,6 +383,19 @@ void MappingWindow::OnSelectDevice(int)
 {
   // Original string is stored in the "user-data".
   const auto device = m_devices_combo->currentData().toString().toStdString();
+
+  // On a locked GameCube port, picking a connected device moves the lock to that controller.
+  if (m_config->HasGameCubePortLocks() && InputCommon::PortLock::IsLocked(GetPort()))
+  {
+    ciface::Core::DeviceQualifier devq;
+    devq.FromString(device);
+    if (const auto selected = g_controller_interface.FindDevice(devq))
+    {
+      InputCommon::PortLock::Lock(GetPort(), *selected);
+      SConfig::GetInstance().SaveSettings();
+      PortLockDialog::ApplyToPort(GetPort());
+    }
+  }
 
   m_controller->SetDefaultDevice(device);
 
@@ -587,6 +605,7 @@ ControllerEmu::EmulatedController* MappingWindow::GetController() const
 void MappingWindow::OnDefaultFieldsPressed()
 {
   m_controller->LoadDefaults(g_controller_interface);
+  m_config->ApplyPortLock(GetPort());
   m_controller->UpdateReferences(g_controller_interface);
   m_controller->GetConfig()->GenerateControllerTextures();
 

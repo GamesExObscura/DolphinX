@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <QImage>
@@ -23,8 +24,12 @@ class QCloseEvent;
 class QContextMenuEvent;
 class QDragEnterEvent;
 class QDropEvent;
+class QMenu;
 class QMouseEvent;
+class QMoveEvent;
 class QPaintEvent;
+class QResizeEvent;
+class QTimer;
 
 namespace NetPlay
 {
@@ -63,6 +68,11 @@ public:
   bool IsAlwaysOnTop() const;
   void SetAlwaysOnTop(bool enable);
 
+  // Which GBA this is, 0 for GBA1.
+  int GetPortIndex() const { return m_core_info.device_number; }
+  // True the first time it's asked for a window that had no saved position.
+  bool TakeNeedsInitialPlacement() { return std::exchange(m_needs_initial_placement, false); }
+
 private:
   void UpdateTitle();
   void UpdateVolume();
@@ -70,6 +80,7 @@ private:
   static Qt::WindowFlags LoadWindowFlags(int device_number);
   void LoadSettings();
   void SaveSettings();
+  void AddLayoutMenu(QMenu* menu);
 
   bool CanControlCore();
   bool CanResetCore();
@@ -80,6 +91,8 @@ private:
   void mousePressEvent(QMouseEvent* event) override;
   void mouseReleaseEvent(QMouseEvent* event) override;
   void mouseMoveEvent(QMouseEvent* event) override;
+  void moveEvent(QMoveEvent* event) override;
+  void resizeEvent(QResizeEvent* event) override;
   void paintEvent(QPaintEvent* event) override;
 
   void dragEnterEvent(QDragEnterEvent* event) override;
@@ -98,6 +111,9 @@ private:
   bool m_moving;
   QPoint m_move_pos;
   bool m_interframe_blending;
+  bool m_needs_initial_placement = false;
+  // Saves the position shortly after the window stops moving, so a crash can't lose it.
+  QTimer* m_save_timer = nullptr;
 };
 
 class GBAWidgetController : public QObject

@@ -21,6 +21,7 @@
 #include "VideoCommon/VertexShaderManager.h"
 #include "VideoCommon/VideoCommon.h"
 #include "VideoCommon/VideoConfig.h"
+#include "VideoCommon/WidescreenHUD.h"
 #include "VideoCommon/XFMemory.h"
 
 namespace BPFunctions
@@ -185,6 +186,29 @@ void SetScissorAndViewport(FramebufferManager* frame_buffer_manager, ScissorPos 
                                                        scissor_offset, viewport);
   auto native_rc = result.Best();
 
+  // Widescreen HUD anchoring of a draw into a window of the screen (see WidescreenHUD.h).
+  const WidescreenHUD::Adjustment window = WidescreenHUD::GetViewportAdjustment();
+  if (!window.IsIdentity())
+  {
+    native_rc.rect.left = static_cast<int>(
+        std::lround(WidescreenHUD::AdjustEFBX(window, static_cast<float>(native_rc.rect.left))));
+    native_rc.rect.right = static_cast<int>(
+        std::lround(WidescreenHUD::AdjustEFBX(window, static_cast<float>(native_rc.rect.right))));
+  }
+  // A draw moved through its projection moves in its viewport's x; its scissor moves alike.
+  const WidescreenHUD::Adjustment clip = WidescreenHUD::GetScissorAdjustment();
+  if (!clip.IsIdentity() && viewport.wd != 0.0f)
+  {
+    const float centre = viewport.xOrig - native_rc.x_off;
+    const float half_width = std::fabs(viewport.wd);
+    const auto move = [&](int x) {
+      const float ndc = (static_cast<float>(x) - centre) / half_width;
+      return static_cast<int>(std::lround(centre + (clip.scale * ndc + clip.offset) * half_width));
+    };
+    native_rc.rect.left = move(native_rc.rect.left);
+    native_rc.rect.right = move(native_rc.rect.right);
+  }
+
   auto target_rc = frame_buffer_manager->ConvertEFBRectangle(native_rc.rect);
   auto converted_rc = g_gfx->ConvertFramebufferRectangle(target_rc, g_gfx->GetCurrentFramebuffer());
   g_gfx->SetScissorRect(converted_rc);
@@ -193,6 +217,11 @@ void SetScissorAndViewport(FramebufferManager* frame_buffer_manager, ScissorPos 
   float raw_y = (viewport.yOrig - native_rc.y_off) + viewport.ht;
   float raw_width = 2.0f * viewport.wd;
   float raw_height = -2.0f * viewport.ht;
+  if (!window.IsIdentity())
+  {
+    raw_x = WidescreenHUD::AdjustEFBX(window, raw_x);
+    raw_width *= window.scale;
+  }
   if (g_ActiveConfig.UseVertexRounding())
   {
     // Round the viewport to match full 1x IR pixels as well.

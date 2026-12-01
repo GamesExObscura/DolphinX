@@ -57,6 +57,7 @@
 #include "VideoCommon/VertexManagerBase.h"
 #include "VideoCommon/VideoCommon.h"
 #include "VideoCommon/VideoConfig.h"
+#include "VideoCommon/WidescreenHUD.h"
 
 static const u64 TEXHASH_INVALID = 0;
 // Sonic the Fighters (inside Sonic Gems Collection) loops a 64 frames animation
@@ -1290,15 +1291,19 @@ TCacheEntry* TextureCacheBase::LoadImpl(u32 stage, bool force_reload)
     return nullptr;
 
   entry->frameCount = FRAMECOUNT_INVALID;
-  if (entry->texture_info_name.empty() && g_ActiveConfig.bGraphicMods)
+  if (entry->texture_info_name.empty() &&
+      (g_ActiveConfig.bGraphicMods || WidescreenHUD::NeedsTextureNames()))
   {
     entry->texture_info_name = texture_info.CalculateTextureName().GetFullName();
 
-    GraphicsModActionData::TextureLoad texture_load{entry->texture_info_name};
-    for (const auto& action :
-         g_graphics_mod_manager->GetTextureLoadActions(entry->texture_info_name))
+    if (g_ActiveConfig.bGraphicMods)
     {
-      action->OnTextureLoad(&texture_load);
+      GraphicsModActionData::TextureLoad texture_load{entry->texture_info_name};
+      for (const auto& action :
+           g_graphics_mod_manager->GetTextureLoadActions(entry->texture_info_name))
+      {
+        action->OnTextureLoad(&texture_load);
+      }
     }
   }
   m_bound_textures[texture_info.GetStage()] = entry;
@@ -1891,6 +1896,7 @@ RcTcacheEntry TextureCacheBase::GetXFBTexture(u32 address, u32 width, u32 height
   }
 
   // Stitch any VRAM copies into the new RAM copy.
+  entry->xfb_from_memory = true;
   StitchXFBCopy(entry);
   entry->texture->FinishedRendering();
 
@@ -1997,6 +2003,7 @@ void TextureCacheBase::StitchXFBCopy(RcTcacheEntry& stitched_entry)
 
   if (candidates.empty())
     return;
+  stitched_entry->xfb_from_memory = false;
 
   std::ranges::sort(candidates, {}, &TCacheEntry::id);
 
@@ -2210,6 +2217,13 @@ void TextureCacheBase::CopyRenderTargetToTexture(
   // Disadvantage of all methods: Calling this function requires the GPU to perform a pipeline flush
   // which stalls any further CPU processing.
   const bool is_xfb_copy = !is_depth_copy && !isIntensity && dstFormat == EFBCopyFormat::XFB;
+  if (!is_xfb_copy)
+    WidescreenHUD::NoteEFBCopy(srcRect.left, srcRect.top, srcRect.right, srcRect.bottom);
+  else
+  {
+    WidescreenHUD::NoteXFBCopy(srcRect.GetWidth());
+    g_vertex_manager->OnXFBCopy();
+  }
   bool copy_to_vram = g_backend_info.bSupportsCopyToVram && !g_ActiveConfig.bDisableCopyToVRAM;
   bool copy_to_ram =
       !(is_xfb_copy ? g_ActiveConfig.bSkipXFBCopyToRam : g_ActiveConfig.bSkipEFBCopyToRam) ||
@@ -2368,10 +2382,11 @@ void TextureCacheBase::CopyRenderTargetToTexture(
         }
       }
 
-      if (is_xfb_copy && (g_ActiveConfig.bDumpXFBTarget || g_ActiveConfig.bGraphicMods))
+      if (is_xfb_copy && (g_ActiveConfig.bDumpXFBTarget || g_ActiveConfig.bGraphicMods ||
+                          g_ActiveConfig.bWidescreenHUD))
       {
         const std::string id = fmt::format("{}x{}", tex_w, tex_h);
-        if (g_ActiveConfig.bGraphicMods)
+        if (g_ActiveConfig.bGraphicMods || g_ActiveConfig.bWidescreenHUD)
         {
           entry->texture_info_name = fmt::format("{}_{}", XFB_DUMP_PREFIX, id);
         }
@@ -2384,10 +2399,11 @@ void TextureCacheBase::CopyRenderTargetToTexture(
                                0);
         }
       }
-      else if (g_ActiveConfig.bDumpEFBTarget || g_ActiveConfig.bGraphicMods)
+      else if (g_ActiveConfig.bDumpEFBTarget || g_ActiveConfig.bGraphicMods ||
+               g_ActiveConfig.bWidescreenHUD)
       {
         const std::string id = fmt::format("{}x{}_{}", tex_w, tex_h, static_cast<int>(baseFormat));
-        if (g_ActiveConfig.bGraphicMods)
+        if (g_ActiveConfig.bGraphicMods || g_ActiveConfig.bWidescreenHUD)
         {
           entry->texture_info_name = fmt::format("{}_{}", EFB_DUMP_PREFIX, id);
         }
@@ -3210,6 +3226,7 @@ void TCacheEntry::SetXfbCopy(u32 stride)
   is_efb_copy = false;
   is_xfb_copy = true;
   is_xfb_container = false;
+  xfb_from_memory = false;
   memory_stride = stride;
 
   ASSERT_MSG(VIDEO, memory_stride >= BytesPerRow(), "Memory stride is too small");
@@ -3222,6 +3239,7 @@ void TCacheEntry::SetEfbCopy(u32 stride)
   is_efb_copy = true;
   is_xfb_copy = false;
   is_xfb_container = false;
+  xfb_from_memory = false;
   memory_stride = stride;
 
   ASSERT_MSG(VIDEO, memory_stride >= BytesPerRow(), "Memory stride is too small");
@@ -3234,6 +3252,7 @@ void TCacheEntry::SetNotCopy()
   is_efb_copy = false;
   is_xfb_copy = false;
   is_xfb_container = false;
+  xfb_from_memory = false;
 }
 
 int TCacheEntry::HashSampleSize() const

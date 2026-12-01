@@ -11,6 +11,7 @@
 
 #ifdef CIFACE_USE_WIN32
 #include "InputCommon/ControllerInterface/Win32/Win32.h"
+#include "InputCommon/ControllerInterface/NSOGameCube/NSOGameCube.h"
 #endif
 #ifdef CIFACE_USE_XLIB
 #include "InputCommon/ControllerInterface/Xlib/XInput2.h"
@@ -60,6 +61,7 @@ void ControllerInterface::Initialize(const WindowSystemInfo& wsi)
 
 #ifdef CIFACE_USE_WIN32
   m_input_backends.emplace_back(ciface::Win32::CreateInputBackend(this));
+  m_input_backends.emplace_back(ciface::NSOGameCube::CreateInputBackend(this));
 #endif
 #ifdef CIFACE_USE_XLIB
   m_input_backends.emplace_back(ciface::XInput2::CreateInputBackend(this));
@@ -270,7 +272,16 @@ bool ControllerInterface::AddDevice(std::shared_ptr<ciface::Core::Device> device
       device->SetId(id);
     }
 
-    NOTICE_LOG_FMT(CONTROLLERINTERFACE, "Added device: {}", device->GetQualifiedName());
+    const auto physical_id = device->GetPhysicalId();
+    if (physical_id.serial.empty() && physical_id.path.empty())
+    {
+      NOTICE_LOG_FMT(CONTROLLERINTERFACE, "Added device: {}", device->GetQualifiedName());
+    }
+    else
+    {
+      NOTICE_LOG_FMT(CONTROLLERINTERFACE, "Added device: {} (serial \"{}\", path \"{}\")",
+                     device->GetQualifiedName(), physical_id.serial, physical_id.path);
+    }
     m_devices.emplace_back(std::move(device));
 
     // We can't (and don't want) to control the order in which devices are added, but we need

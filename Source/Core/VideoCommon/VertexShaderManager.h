@@ -11,6 +11,7 @@
 #include "Common/Matrix.h"
 #include "VideoCommon/ConstantManager.h"
 #include "VideoCommon/NativeVertexFormat.h"
+#include "VideoCommon/WidescreenHUD.h"
 
 class PointerWrap;
 struct PortableVertexDeclaration;
@@ -26,6 +27,15 @@ public:
   // constant management
   void SetProjectionMatrix(XFStateManager& xf_state_manager);
   void SetConstants(std::span<const std::string> textures, XFStateManager& xf_state_manager);
+  // Applied to the projection of measured draws by the next SetConstants (see WidescreenHUD.h).
+  WidescreenHUD::Adjustment GetWidescreenHUDAdjustment() const  // WHUD-DIAG (temporary)
+  {
+    return m_widescreen_hud_adjustment;
+  }
+  void SetWidescreenHUDAdjustment(const WidescreenHUD::Adjustment& adjustment)
+  {
+    m_widescreen_hud_adjustment = adjustment;
+  }
 
   // data: 3 floats representing the X, Y and Z vertex model coordinates and the posmatrix index.
   // out:  4 floats which will be initialized with the corresponding clip space coordinates
@@ -82,6 +92,13 @@ private:
 
   // track changes
   bool m_projection_graphics_mod_change = false;
+  WidescreenHUD::Adjustment m_widescreen_hud_adjustment;
+  // What the projection constants and the viewport currently hold.
+  WidescreenHUD::Adjustment m_widescreen_hud_adjustment_applied;
+  WidescreenHUD::Adjustment m_widescreen_hud_viewport_applied;
+  WidescreenHUD::Adjustment m_widescreen_hud_scissor_applied;
+  // The letterbox zoom the projection constants hold (WidescreenHUD::LetterboxZoom).
+  float m_letterbox_zoom_applied = 1.0f;
 
   Common::Matrix44 LoadProjectionMatrix();
 };

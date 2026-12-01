@@ -14,6 +14,7 @@
 #include "VideoCommon/RenderState.h"
 #include "VideoCommon/ShaderCache.h"
 #include "VideoCommon/VideoEvents.h"
+#include "VideoCommon/WidescreenHUD.h"
 
 struct CustomPixelShaderContents;
 class CustomShaderCache;
@@ -110,6 +111,9 @@ public:
   void AddIndices(OpcodeDecoder::Primitive primitive, u32 num_vertices);
   bool AreAllVerticesCulled(VertexLoaderBase* loader, OpcodeDecoder::Primitive primitive,
                             const u8* src, u32 count);
+  // Widescreen HUD anchoring: records a measured draw's freshly loaded vertices.
+  void AddWidescreenHUDVertices(VertexLoaderBase* loader, OpcodeDecoder::Primitive primitive,
+                                u8* vertices, u32 count);
   virtual DataReader PrepareForAdditionalData(OpcodeDecoder::Primitive primitive, u32 count,
                                               u32 stride, bool cullall);
   /// Switch cullall off after a call to PrepareForAdditionalData with cullall true
@@ -120,6 +124,7 @@ public:
 
   void Flush();
   bool HasSendableVertices() const { return !m_is_flushed && !m_cull_all; }
+  bool IsWhudDumping() const { return m_whud_dump; }  // WHUD-DIAG (temporary)
 
   void DoState(PointerWrap& p);
 
@@ -171,6 +176,9 @@ public:
   // Call at the end of a frame.
   void OnEndFrame();
 
+  // Call before the EFB is copied out to the video output.
+  void OnXFBCopy();
+
 protected:
   // When utility uniforms are used, the GX uniforms need to be re-written afterwards.
   static void InvalidateConstants();
@@ -218,6 +226,11 @@ protected:
 
   IndexGenerator m_index_generator;
   CPUCull m_cpu_cull;
+  WidescreenHUD::Batch m_widescreen_hud_batch;
+  WidescreenHUD::Frame m_widescreen_hud_frame;
+  bool m_whud_dump = false;  // WHUD-DIAG (temporary)
+  u32 m_whud_dump_empty_frames = 0;  // WHUD-DIAG (temporary)
+  std::string m_whud_vtx_filter;     // WHUD-DIAG (TEST ONLY): texture name part for vertex dumps
 
 private:
   // Minimum number of draws per command buffer when attempting to preempt a readback operation.

@@ -54,6 +54,14 @@ public:
   void RegisterHotplugCallback();
   void UnregisterHotplugCallback();
 
+  // For configs whose controllers are the four GameCube ports: makes each controller follow the
+  // physical controller locked to its port (see InputCommon/PortLock.h).
+  void EnableGameCubePortLocks() { m_gamecube_port_locks = true; }
+  bool HasGameCubePortLocks() const { return m_gamecube_port_locks; }
+  // Points the controller at its port's locked device, if the port is locked. Call after
+  // anything that replaces the controller's device, e.g. loading a profile.
+  void ApplyPortLock(int index);
+
   void GenerateControllerTextures(const Common::IniFile& file);
   void GenerateControllerTextures();
 
@@ -64,5 +72,6 @@ private:
   const std::string m_gui_name;
   const std::string m_profile_directory_name;
   const std::string m_profile_key;
+  bool m_gamecube_port_locks = false;
   InputCommon::DynamicInputTextureManager m_dynamic_input_tex_config_manager;
 };

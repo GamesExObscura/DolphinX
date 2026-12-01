@@ -145,6 +145,16 @@ public:
   // (e.g. Xbox 360 controllers have controller number LEDs which should match the ID we use.)
   virtual std::optional<int> GetPreferredId() const;
 
+  // Identifies the physical controller behind this device independently of the order devices
+  // were enumerated in, so the same controller can be found again after reconnecting or
+  // restarting. Used by GameCube port locks. Empty members mean the backend can't tell.
+  struct PhysicalId
+  {
+    std::string serial;
+    std::string path;
+  };
+  virtual PhysicalId GetPhysicalId() const { return {}; }
+
   // Use this to change the order in which devices are sorted in their list.
   // A higher priority means it will be one of the first ones (smaller index), making it more
   // likely to be index 0, which is automatically set as the default device when there isn't one.

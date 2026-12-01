@@ -44,6 +44,7 @@
 #include "DolphinQt/Config/ConfigControls/ConfigUserPath.h"
 #endif
 #include "DolphinQt/Config/Mapping/MappingWindow.h"
+#include "DolphinQt/GBAWindowLayout.h"
 #include "DolphinQt/GCMemcardManager.h"
 #include "DolphinQt/QtUtils/DolphinFileDialog.h"
 #include "DolphinQt/QtUtils/ModalMessageBox.h"
@@ -234,6 +235,29 @@ void GameCubePane::CreateWidgets()
   gba_layout->addWidget(new QLabel(tr("Saves:")), gba_row, 0);
   gba_layout->addWidget(m_gba_saves_edit, gba_row, 1);
   gba_layout->addWidget(m_gba_browse_saves, gba_row, 2);
+  gba_row++;
+
+  // Only moves windows, so unlike the settings above it stays available during emulation.
+  auto* window_layout = new QComboBox();
+  window_layout->addItem(tr("Remember Position"),
+                         static_cast<int>(GBAWindowLayout::Mode::RememberPosition));
+  window_layout->addItem(tr("Grid (Fill the Screen)"),
+                         static_cast<int>(GBAWindowLayout::Mode::Grid));
+  window_layout->addItem(tr("Corners (On Top of the Game)"),
+                         static_cast<int>(GBAWindowLayout::Mode::Corners));
+  window_layout->setCurrentIndex(
+      window_layout->findData(static_cast<int>(GBAWindowLayout::GetMode())));
+  window_layout->setToolTip(
+      tr("Where the GBA windows go. Grid splits the screen into equal tiles: GBA1 top left, GBA2 "
+         "top right, GBA3 bottom left, GBA4 bottom right (two GBAs take the left and right "
+         "halves). Corners keeps their size and puts them in the screen's corners, on top of "
+         "the game."));
+  connect(window_layout, &QComboBox::currentIndexChanged, this, [window_layout] {
+    GBAWindowLayout::SetMode(
+        static_cast<GBAWindowLayout::Mode>(window_layout->currentData().toInt()));
+  });
+  gba_layout->addWidget(new QLabel(tr("Window Layout:")), gba_row, 0);
+  gba_layout->addWidget(window_layout, gba_row, 1, 1, 2);
   gba_row++;
 #endif
 

@@ -228,6 +228,8 @@ add_library(videocommon
   VideoState.h
   Widescreen.cpp
   Widescreen.h
+  WidescreenHUD.cpp
+  WidescreenHUD.h
   XFMemory.cpp
   XFMemory.h
   XFStateManager.cpp

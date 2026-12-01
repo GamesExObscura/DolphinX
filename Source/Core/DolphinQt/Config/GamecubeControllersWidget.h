@@ -30,6 +30,9 @@ private:
 
   void OnGCTypeChanged(size_t index);
   void OnGCPadConfigure(size_t index);
+  void OnAssignController(size_t index);
+  void OnControllerChosen(size_t index);
+  void UpdateControllerChoices();
 
   void CreateLayout();
   void ConnectWidgets();
@@ -39,5 +42,8 @@ private:
   QGridLayout* m_gc_layout;
   std::array<QComboBox*, 4> m_gc_controller_boxes;
   std::array<QPushButton*, 4> m_gc_buttons;
+  std::array<QPushButton*, 4> m_gc_assign_buttons;
+  // The physical controller locked to each port.
+  std::array<QComboBox*, 4> m_gc_physical_boxes;
   std::array<QHBoxLayout*, 4> m_gc_groups;
 };

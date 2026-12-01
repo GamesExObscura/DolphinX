@@ -198,6 +198,43 @@ struct VideoConfig final
   bool bVSync = false;
   bool bVSyncActive = false;
   bool bWidescreenHack = false;
+  bool bWidescreenHUD = false;
+  // Texture names or name prefixes overriding the automatic HUD anchor (see WidescreenHUD.h).
+  std::vector<std::string> widescreen_hud_stretch;
+  std::vector<std::string> widescreen_hud_in_place;
+  std::vector<std::string> widescreen_hud_left;
+  std::vector<std::string> widescreen_hud_center;
+  std::vector<std::string> widescreen_hud_right;
+  std::vector<std::string> widescreen_hud_screen;
+  std::vector<std::string> widescreen_hud_join;
+  std::vector<std::string> widescreen_hud_model;
+  bool bWidescreenHUDModelOverlays = false;
+  bool bWidescreenHUDScratchCopies = false;
+  std::vector<std::string> widescreen_hud_world;
+  std::vector<std::string> widescreen_hud_past_edge;
+  bool bWidescreenHUDStretchMenus = true;
+  std::vector<std::string> widescreen_hud_picture;
+  std::vector<std::string> widescreen_hud_full_view;
+  std::vector<std::string> widescreen_hud_fill;
+  std::vector<std::string> widescreen_hud_backdrop;
+  bool bWidescreenHUDWorldInPlace = false;
+  bool bWidescreenHUDMemoryFrames = false;
+  bool bWidescreenHUDStretchMovies = true;
+  bool bWidescreenHUDLetterboxZoom = false;
+  bool bWidescreenHUDMenuKeepShape = false;
+  bool bWidescreenHUDPreScene = false;
+  bool bWidescreenHUDFlatLayers = false;
+  bool bWidescreenHUDCenterWindows = false;
+  bool bWidescreenProjection = false;
+  bool bWidescreenHUD2DWide = false;
+  bool bWidescreenHUDKeepLayout = false;
+  bool bWidescreenHUDMenuSideBars = false;
+  std::vector<float> widescreen_hud_flat_aspects;
+  int iWidescreenHUDMinSceneDraws = 0;
+  float fWidescreenHUDScreenEdge = 0.0f;
+  float fWidescreenHUDLineGap = 0.0f;
+  int iWidescreenHUDScreenWidth = 640;
+  int iWidescreenHUDScreenHeight = 480;
   AspectMode aspect_mode{};
   int custom_aspect_width = 1;
   int custom_aspect_height = 1;
@@ -304,6 +341,10 @@ struct VideoConfig final
   bool bEnablePixelLighting = false;
   bool bFastDepthCalc = false;
   bool bVertexRounding = false;
+  // Draws each primitive command as soon as it arrives, so its textures are read from guest RAM
+  // then rather than when the batch is next flushed (a game that refills one texture buffer
+  // between draws without waiting for the GPU: Defender's movie strips).
+  bool bFlushEveryDraw = false;
   bool bVISkip = false;
   int iEFBAccessTileSize = 0;
   int iSaveTargetId = 0;  // TODO: Should be dropped

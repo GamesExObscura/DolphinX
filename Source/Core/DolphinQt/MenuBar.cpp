@@ -27,6 +27,10 @@
 #include "Core/Config/MainSettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
+#ifdef _WIN32
+#include "Core/IOS/Network/WD/WiiDSBridgeSettings.h"
+#include "DolphinQt/PrivateRoom/QtPrivateRoom.h"
+#endif
 #include "Core/Debugger/RSO.h"
 #include "Core/HLE/HLE.h"
 #include "Core/HW/AddressSpace.h"
@@ -60,6 +64,7 @@
 #ifdef RC_CLIENT_SUPPORTS_RAINTEGRATION
 #include "DolphinQt/QtUtils/QueueOnObject.h"
 #endif
+#include "DolphinQt/DolphinXSetupDialog.h"
 #include "DolphinQt/QtUtils/SignalBlocking.h"
 #include "DolphinQt/Settings.h"
 #include "DolphinQt/Updater.h"
@@ -293,8 +298,26 @@ void MenuBar::AddToolsMenu()
 
   tools_menu->addSeparator();
 
+  tools_menu->addAction(tr("DolphinX Game Setup..."), this,
+                        [this] { DolphinX::ShowSetup(window(), true); });
+
   tools_menu->addAction(tr("Start &NetPlay..."), this, &MenuBar::StartNetPlay);
   tools_menu->addAction(tr("Browse &NetPlay Sessions...."), this, &MenuBar::BrowseNetPlay);
+#ifdef _WIN32
+  tools_menu->addAction(tr("Private Room..."), this, [this] {
+    WiiDS::ShowPrivateRoom(window(), true, [](WiiDS::RoomOptions&) -> QString {
+      auto settings = IOS::HLE::WD::LoadWiiDSBridgeSettings();
+      if (settings.enabled)
+        return {};
+      if (Core::GetState(Core::System::GetInstance()) != Core::State::Uninitialized)
+        return tr("Stop the Wii game before opening a Private Room for the first time.");
+      settings.enabled = true;
+      if (!IOS::HLE::WD::SaveWiiDSBridgeSettings(settings))
+        return tr("Could not save the Wii–DS bridge setting.");
+      return {};
+    });
+  });
+#endif
 
   tools_menu->addSeparator();
 

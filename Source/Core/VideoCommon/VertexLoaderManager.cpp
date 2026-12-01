@@ -31,6 +31,7 @@
 #include "VideoCommon/VertexManagerBase.h"
 #include "VideoCommon/VertexShaderManager.h"
 #include "VideoCommon/VideoConfig.h"
+#include "VideoCommon/WidescreenHUD.h"
 #include "VideoCommon/XFMemory.h"
 
 namespace VertexLoaderManager
@@ -455,6 +456,8 @@ int RunVertices(int vtx_attr_group, OpcodeDecoder::Primitive primitive, int coun
       const int num_loaded = loader->RunVertices(src, dst.GetPointer(), run);
       src += loader->m_vertex_size * max_vertices;
 
+      // Where the vertices end up (CPU culling may move them), or null if they are not drawn.
+      u8* drawn = cullall ? nullptr : dst.GetPointer();
       if (can_cpu_cull && !cullall)
       {
         const bool all_culled =
@@ -463,9 +466,17 @@ int RunVertices(int vtx_attr_group, OpcodeDecoder::Primitive primitive, int coun
         {
           DataReader new_dst = g_vertex_manager->DisableCullAll(stride);
           memmove(new_dst.GetPointer(), dst.GetPointer(), num_loaded * stride);
+          drawn = new_dst.GetPointer();
           can_cpu_cull = false;
         }
+        else
+        {
+          drawn = nullptr;
+        }
       }
+
+      if (drawn && WidescreenHUD::IsActive() && WidescreenHUD::IsMeasured())
+        g_vertex_manager->AddWidescreenHUDVertices(loader, primitive, drawn, num_loaded);
 
       g_vertex_manager->AddIndices(primitive, num_loaded);
       g_vertex_manager->FlushData(num_loaded, stride);
@@ -474,6 +485,11 @@ int RunVertices(int vtx_attr_group, OpcodeDecoder::Primitive primitive, int coun
     } while (count);
 
     INCSTAT(g_stats.this_frame.num_primitive_joins);
+
+    // Read this draw's textures now: the game may refill a texture's memory before the batch
+    // would otherwise be flushed (see VideoConfig::bFlushEveryDraw).
+    if (g_ActiveConfig.bFlushEveryDraw)
+      g_vertex_manager->Flush();
   }
   return size;
 }

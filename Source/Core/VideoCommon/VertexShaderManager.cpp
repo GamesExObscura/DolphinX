@@ -126,6 +126,9 @@ void VertexShaderManager::SetProjectionMatrix(XFStateManager& xf_state_manager)
     xf_state_manager.ResetProjection();
     auto corrected_matrix = LoadProjectionMatrix();
     memcpy(constants.projection.data(), corrected_matrix.data.data(), 4 * sizeof(float4));
+    // The constants now hold the unadjusted projection; SetConstants reapplies any HUD adjustment.
+    m_widescreen_hud_adjustment_applied = {};
+    m_letterbox_zoom_applied = 1.0f;
   }
 }
 
@@ -334,9 +337,14 @@ void VertexShaderManager::SetConstants(std::span<const std::string> textures,
     dirty = true;
   }
 
-  if (xf_state_manager.DidViewportChange())
+  if (xf_state_manager.DidViewportChange() ||
+      WidescreenHUD::GetViewportAdjustment() != m_widescreen_hud_viewport_applied ||
+      WidescreenHUD::GetScissorAdjustment() != m_widescreen_hud_scissor_applied)
   {
     xf_state_manager.ResetViewportChange();
+    // SetScissorAndViewport applies them.
+    m_widescreen_hud_viewport_applied = WidescreenHUD::GetViewportAdjustment();
+    m_widescreen_hud_scissor_applied = WidescreenHUD::GetScissorAdjustment();
 
     // The console GPU places the pixel center at 7/12 unless antialiasing
     // is enabled, while D3D and OpenGL place it at 0.5. See the comment
@@ -411,8 +419,11 @@ void VertexShaderManager::SetConstants(std::span<const std::string> textures,
     }
   }
 
+  const float letterbox_zoom = WidescreenHUD::LetterboxZoom();
   if (xf_state_manager.DidProjectionChange() || g_freelook_camera.GetController()->IsDirty() ||
-      !projection_actions.empty() || m_projection_graphics_mod_change)
+      !projection_actions.empty() || m_projection_graphics_mod_change ||
+      m_widescreen_hud_adjustment != m_widescreen_hud_adjustment_applied ||
+      letterbox_zoom != m_letterbox_zoom_applied)
   {
     xf_state_manager.ResetProjection();
     m_projection_graphics_mod_change = !projection_actions.empty();
@@ -423,6 +434,32 @@ void VertexShaderManager::SetConstants(std::span<const std::string> textures,
     for (const auto& action : projection_actions)
     {
       action->OnProjection(&projection);
+    }
+
+    // The game's own letterbox (WidescreenHUD::LetterboxZoom): x and y zoomed alike about the centre,
+    // so the band between its (hidden) bars fills the screen.
+    if (letterbox_zoom != 1.0f)
+    {
+      for (int column = 0; column < 4; ++column)
+      {
+        corrected_matrix.data[column] *= letterbox_zoom;
+        corrected_matrix.data[4 + column] *= letterbox_zoom;
+      }
+    }
+    m_letterbox_zoom_applied = letterbox_zoom;
+
+    // Widescreen HUD anchoring: x_ndc' = scale * x_ndc + offset, so x_clip' = scale * x_clip +
+    // offset * w (w is the last row: 1 for orthographic projections, -z for perspective ones).
+    m_widescreen_hud_adjustment_applied = {};
+    if (!m_widescreen_hud_adjustment.IsIdentity())
+    {
+      const auto& adjust = m_widescreen_hud_adjustment;
+      for (int column = 0; column < 4; ++column)
+      {
+        corrected_matrix.data[column] = adjust.scale * corrected_matrix.data[column] +
+                                        adjust.offset * corrected_matrix.data[12 + column];
+      }
+      m_widescreen_hud_adjustment_applied = adjust;
     }
 
     memcpy(constants.projection.data(), corrected_matrix.data.data(), 4 * sizeof(float4));

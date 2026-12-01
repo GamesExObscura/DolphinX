@@ -1,1 +1,2 @@
 add_dolphin_test(VertexLoaderTest VertexLoaderTest.cpp)
+add_dolphin_test(OpcodeDecoderTest OpcodeDecoderTest.cpp)

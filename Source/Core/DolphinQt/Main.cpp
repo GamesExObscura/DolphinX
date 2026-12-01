@@ -18,9 +18,11 @@
 #include <QApplication>
 #include <QObject>
 #include <QPushButton>
+#include <QTimer>
 #include <QWidget>
 
 #include "Common/Config/Config.h"
+#include "Common/DolphinXVersion.h"
 #include "Common/MsgHandler.h"
 #include "Common/ScopeGuard.h"
 #include "Common/StringUtil.h"
@@ -31,9 +33,9 @@
 #include "Core/DolphinAnalytics.h"
 #include "Core/System.h"
 
+#include "DolphinQt/DolphinXSetupDialog.h"
 #include "DolphinQt/Host.h"
 #include "DolphinQt/MainWindow.h"
-#include "DolphinQt/QtUtils/AnalyticsPrompt.h"
 #include "DolphinQt/QtUtils/ModalMessageBox.h"
 #include "DolphinQt/QtUtils/RunOnObject.h"
 #ifdef _WIN32
@@ -177,9 +179,11 @@ int main(int argc, char* argv[])
   QCoreApplication::setOrganizationName(QStringLiteral("Dolphin Emulator"));
   QCoreApplication::setOrganizationDomain(QStringLiteral("dolphin-emu.org"));
   QCoreApplication::setApplicationName(QStringLiteral("dolphin-emu"));
+  QCoreApplication::setApplicationVersion(QStringLiteral(DOLPHINX_VERSION_STRING));
 
   // QApplication will parse arguments and remove any it recognizes as targeting Qt
   QApplication app(argc, argv);
+  QApplication::setApplicationDisplayName(QStringLiteral(DOLPHINX_DISPLAY_NAME));
 
   auto parser = CommandLineParse::CreateParser(CommandLineParse::ParserOptions::IncludeGUIOptions);
   const optparse::Values& options = CommandLineParse::ParseArguments(parser.get(), argc, argv);
@@ -278,32 +282,13 @@ int main(int argc, char* argv[])
     MainWindow win{Core::System::GetInstance(), std::move(boot),
                    static_cast<const char*>(options.get("movie"))};
 
-#if defined(USE_ANALYTICS) && USE_ANALYTICS
-    if (!Config::Get(Config::MAIN_ANALYTICS_PERMISSION_ASKED))
-    {
-      // To ensure that the analytics prompt appears aligned with the center of the main window,
-      // the dialog is only shown after the application is ready, as only then it is guaranteed that
-      // the main window has been placed in its final position.
-      auto* const connection_context = new QObject(&win);
-      QObject::connect(qApp, &QGuiApplication::applicationStateChanged, connection_context,
-                       [connection_context, &win](const Qt::ApplicationState state) {
-                         if (state != Qt::ApplicationState::ApplicationActive)
-                           return;
+    const bool offer_dolphinx_setup = !Settings::Instance().IsBatchModeEnabled() && !game_specified;
+    // DolphinX offers game setup directly; developer usage-reporting consent is not requested.
+    if (offer_dolphinx_setup)
+      QTimer::singleShot(0, &win, [&win] { DolphinX::ShowSetup(&win); });
 
-                         // Severe the connection after the first run.
-                         delete connection_context;
-
-                         ShowAnalyticsPrompt(&win);
-                       });
-    }
-#endif
-
-    if (!Settings::Instance().IsBatchModeEnabled())
-    {
-      auto* updater = new Updater(&win, Config::Get(Config::MAIN_AUTOUPDATE_UPDATE_TRACK),
-                                  Config::Get(Config::MAIN_AUTOUPDATE_HASH_OVERRIDE));
-      updater->start();
-    }
+    // The upstream updater replaces custom-fork features. A DolphinX update channel must be
+    // explicitly integrated before automatic update checks are enabled here.
 
     retval = app.exec();
   }

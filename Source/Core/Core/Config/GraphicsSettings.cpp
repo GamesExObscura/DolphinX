@@ -19,6 +19,75 @@ const Info<int> GFX_ADAPTER{{System::GFX, "Hardware", "Adapter"}, 0};
 // Graphics.Settings
 
 const Info<bool> GFX_WIDESCREEN_HACK{{System::GFX, "Settings", "wideScreenHack"}, false};
+const Info<bool> GFX_WIDESCREEN_HUD{{System::GFX, "Settings", "WidescreenHUD"}, false};
+const Info<std::string> GFX_WIDESCREEN_HUD_STRETCH{
+    {System::GFX, "Settings", "WidescreenHUDStretch"}, ""};
+const Info<std::string> GFX_WIDESCREEN_HUD_IN_PLACE{
+    {System::GFX, "Settings", "WidescreenHUDInPlace"}, ""};
+const Info<std::string> GFX_WIDESCREEN_HUD_LEFT{{System::GFX, "Settings", "WidescreenHUDLeft"}, ""};
+const Info<std::string> GFX_WIDESCREEN_HUD_CENTER{{System::GFX, "Settings", "WidescreenHUDCenter"},
+                                                  ""};
+const Info<std::string> GFX_WIDESCREEN_HUD_RIGHT{{System::GFX, "Settings", "WidescreenHUDRight"},
+                                                 ""};
+const Info<std::string> GFX_WIDESCREEN_HUD_SCREEN{{System::GFX, "Settings", "WidescreenHUDScreen"},
+                                                  ""};
+const Info<std::string> GFX_WIDESCREEN_HUD_JOIN{{System::GFX, "Settings", "WidescreenHUDJoin"}, ""};
+const Info<std::string> GFX_WIDESCREEN_HUD_MODEL{{System::GFX, "Settings", "WidescreenHUDModel"},
+                                                 ""};
+const Info<bool> GFX_WIDESCREEN_HUD_SCRATCH_COPIES{
+    {System::GFX, "Settings", "WidescreenHUDScratchCopies"}, false};
+const Info<bool> GFX_WIDESCREEN_HUD_MODEL_OVERLAYS{
+    {System::GFX, "Settings", "WidescreenHUDModelOverlays"}, false};
+const Info<bool> GFX_WIDESCREEN_HUD_STRETCH_MENUS{
+    {System::GFX, "Settings", "WidescreenHUDStretchMenus"}, true};
+const Info<std::string> GFX_WIDESCREEN_HUD_PICTURE{
+    {System::GFX, "Settings", "WidescreenHUDPicture"}, ""};
+const Info<std::string> GFX_WIDESCREEN_HUD_PAST_EDGE{
+    {System::GFX, "Settings", "WidescreenHUDPastEdge"}, ""};
+const Info<std::string> GFX_WIDESCREEN_HUD_WORLD{{System::GFX, "Settings", "WidescreenHUDWorld"},
+                                                 ""};
+const Info<std::string> GFX_WIDESCREEN_HUD_FULL_VIEW{
+    {System::GFX, "Settings", "WidescreenHUDFullView"}, ""};
+const Info<std::string> GFX_WIDESCREEN_HUD_BACKDROP{
+    {System::GFX, "Settings", "WidescreenHUDBackdrop"}, ""};
+const Info<std::string> GFX_WIDESCREEN_HUD_FILL{{System::GFX, "Settings", "WidescreenHUDFill"},
+                                                ""};
+const Info<bool> GFX_WIDESCREEN_HUD_WORLD_IN_PLACE{
+    {System::GFX, "Settings", "WidescreenHUDWorldInPlace"}, false};
+const Info<bool> GFX_WIDESCREEN_HUD_MEMORY_FRAMES{
+    {System::GFX, "Settings", "WidescreenHUDMemoryFrames"}, false};
+const Info<bool> GFX_WIDESCREEN_HUD_STRETCH_MOVIES{
+    {System::GFX, "Settings", "WidescreenHUDStretchMovies"}, true};
+const Info<bool> GFX_WIDESCREEN_HUD_LETTERBOX_ZOOM{
+    {System::GFX, "Settings", "WidescreenHUDLetterboxZoom"}, false};
+const Info<bool> GFX_WIDESCREEN_HUD_MENU_KEEP_SHAPE{
+    {System::GFX, "Settings", "WidescreenHUDMenuKeepShape"}, false};
+const Info<bool> GFX_WIDESCREEN_HUD_PRE_SCENE{{System::GFX, "Settings", "WidescreenHUDPreScene"},
+                                              false};
+const Info<bool> GFX_WIDESCREEN_HUD_FLAT_LAYERS{
+    {System::GFX, "Settings", "WidescreenHUDFlatLayers"}, false};
+const Info<bool> GFX_WIDESCREEN_HUD_CENTER_WINDOWS{
+    {System::GFX, "Settings", "WidescreenHUDCenterWindows"}, false};
+const Info<bool> GFX_WIDESCREEN_HUD_2D_WIDE{{System::GFX, "Settings", "WidescreenHUD2DWide"},
+                                             false};
+const Info<bool> GFX_WIDESCREEN_HUD_KEEP_LAYOUT{
+    {System::GFX, "Settings", "WidescreenHUDKeepLayout"}, false};
+const Info<bool> GFX_WIDESCREEN_HUD_MENU_SIDE_BARS{
+    {System::GFX, "Settings", "WidescreenHUDMenuSideBars"}, false};
+const Info<bool> GFX_WIDESCREEN_PROJECTION{{System::GFX, "Settings", "WidescreenProjection"},
+                                           false};
+const Info<std::string> GFX_WIDESCREEN_HUD_FLAT_ASPECTS{
+    {System::GFX, "Settings", "WidescreenHUDFlatAspects"}, ""};
+const Info<int> GFX_WIDESCREEN_HUD_MIN_SCENE_DRAWS{
+    {System::GFX, "Settings", "WidescreenHUDMinSceneDraws"}, 0};
+const Info<float> GFX_WIDESCREEN_HUD_SCREEN_EDGE{
+    {System::GFX, "Settings", "WidescreenHUDScreenEdge"}, 0.0f};
+const Info<float> GFX_WIDESCREEN_HUD_LINE_GAP{
+    {System::GFX, "Settings", "WidescreenHUDLineGap"}, 0.0f};
+const Info<int> GFX_WIDESCREEN_HUD_SCREEN_WIDTH{
+    {System::GFX, "Settings", "WidescreenHUDScreenWidth"}, 640};
+const Info<int> GFX_WIDESCREEN_HUD_SCREEN_HEIGHT{
+    {System::GFX, "Settings", "WidescreenHUDScreenHeight"}, 480};
 const Info<AspectMode> GFX_ASPECT_RATIO{{System::GFX, "Settings", "AspectRatio"}, AspectMode::Auto};
 const Info<int> GFX_CUSTOM_ASPECT_RATIO_WIDTH{{System::GFX, "Settings", "CustomAspectRatioWidth"},
                                               1};
@@ -207,6 +276,7 @@ const Info<bool> GFX_HACK_COPY_EFB_SCALED{{System::GFX, "Hacks", "EFBScaledCopy"
 const Info<bool> GFX_HACK_EFB_EMULATE_FORMAT_CHANGES{
     {System::GFX, "Hacks", "EFBEmulateFormatChanges"}, false};
 const Info<bool> GFX_HACK_VERTEX_ROUNDING{{System::GFX, "Hacks", "VertexRounding"}, false};
+const Info<bool> GFX_HACK_FLUSH_EVERY_DRAW{{System::GFX, "Hacks", "FlushEveryDraw"}, false};
 const Info<bool> GFX_HACK_VI_SKIP{{System::GFX, "Hacks", "VISkip"}, false};
 const Info<u32> GFX_HACK_MISSING_COLOR_VALUE{{System::GFX, "Hacks", "MissingColorValue"},
                                              0xFFFFFFFF};

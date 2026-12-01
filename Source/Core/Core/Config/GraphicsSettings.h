@@ -31,6 +31,119 @@ extern const Info<int> GFX_ADAPTER;
 // Graphics.Settings
 
 extern const Info<bool> GFX_WIDESCREEN_HACK;
+// Widescreen HUD anchoring (per game, from GameSettings [Video_Settings]): 2D draws keep their
+// 4:3 shape and stay pinned to the screen edge or centre they were laid out against.
+extern const Info<bool> GFX_WIDESCREEN_HUD;
+// Comma-separated texture names (or name prefixes) that override the automatic choice.
+extern const Info<std::string> GFX_WIDESCREEN_HUD_STRETCH;
+extern const Info<std::string> GFX_WIDESCREEN_HUD_IN_PLACE;
+extern const Info<std::string> GFX_WIDESCREEN_HUD_LEFT;
+extern const Info<std::string> GFX_WIDESCREEN_HUD_CENTER;
+extern const Info<std::string> GFX_WIDESCREEN_HUD_RIGHT;
+// Textures of full-screen 2D overlays drawn over the 3D scene (a device, a pause card): a frame
+// showing one is laid out like a menu, all of it pinned to the centre.
+extern const Info<std::string> GFX_WIDESCREEN_HUD_SCREEN;
+// Textures (a HUD font) whose pieces follow an element they are beside even when it is pinned to
+// another place than they would be on their own (a counter at the end of a bar).
+extern const Info<std::string> GFX_WIDESCREEN_HUD_JOIN;
+// Textures of 3D HUD models drawn with the scene's widened projection (a spinning gadget in a
+// HUD lens): moved back to where they belong in the HUD.
+extern const Info<std::string> GFX_WIDESCREEN_HUD_MODEL;
+// Textures of 2D marking a spot in the 3D scene (a name over a player) that the game placed through
+// its own 4:3 view: on their own they follow the widened scene towards the centre, inside a box
+// they go with the box.
+// 2D drawn inside a region of the screen the game copies to a texture again later in the frame is
+// left as drawn: scratch work in a corner of the framebuffer (The Incredibles' glow), not shown.
+extern const Info<bool> GFX_WIDESCREEN_HUD_SCRATCH_COPIES;
+// Only draws without a depth test match GFX_WIDESCREEN_HUD_MODEL: for a game whose HUD texture is
+// also drawn over the scene (Blowout's HUD render copy, projected as a light over the level).
+extern const Info<bool> GFX_WIDESCREEN_HUD_MODEL_OVERLAYS;
+extern const Info<std::string> GFX_WIDESCREEN_HUD_WORLD;
+// Frames that are not gameplay (menus) fill the wide screen as their 4:3 screen stretched to it: 2D
+// is drawn as it is and widened 3D at the game's own framing. On unless a game turns it off.
+extern const Info<bool> GFX_WIDESCREEN_HUD_STRETCH_MENUS;
+// Textures of full-screen 4:3 pictures (a title, a loading picture): a menu frame showing one keeps
+// its 4:3 shape. A movie decoded into textures keeps it without being listed.
+extern const Info<std::string> GFX_WIDESCREEN_HUD_PICTURE;
+// Textures of a box the game ran off one edge of the 4:3 screen, for a game whose widescreen code
+// places its 2D at the 4:3 width itself: a draw reaching past 3/4 of the way to one edge is
+// stretched from its other end so it runs off the wide screen's edge as far. One reaching past both
+// edges is widened about the centre, so it runs off both wide edges as it did off the 4:3 ones.
+extern const Info<std::string> GFX_WIDESCREEN_HUD_PAST_EDGE;
+// Textures of a flat layer the game lays over its whole 4:3 view in 3D (a pause dim): drawn with the
+// widened projection it covers only the middle, so where it covers that view it fills the width.
+// Other draws with the texture are left alone.
+extern const Info<std::string> GFX_WIDESCREEN_HUD_FULL_VIEW;
+// Textures of a backdrop the game sized for its 4:3 view in 3D (a sky quad behind the scene): the
+// widened projection shows past its sides, so where it ends near the 4:3 view's edges it is stretched
+// over the width.
+extern const Info<std::string> GFX_WIDESCREEN_HUD_BACKDROP;
+extern const Info<std::string> GFX_WIDESCREEN_HUD_FILL;
+extern const Info<bool> GFX_WIDESCREEN_HUD_WORLD_IN_PLACE;
+// Frames the game draws with the CPU straight into the video frame (movies, some loading screens)
+// are shown at their 4:3 shape. Only for games whose CPU-drawn frames are whole pictures: one that
+// draws a loading bar over a GPU picture the HUD fix already narrowed must leave this off.
+extern const Info<bool> GFX_WIDESCREEN_HUD_MEMORY_FRAMES;
+// Movies fill the wide screen like menus (default on, user 2026-11-20): one the game decodes into
+// textures (found by the movie detection outside gameplay) is drawn as is, and one the CPU draws
+// straight into the video frame is no longer kept at 4:3 (WidescreenHUDMemoryFrames has no effect).
+// Off: both keep their 4:3 shape between side bars.
+extern const Info<bool> GFX_WIDESCREEN_HUD_STRETCH_MOVIES;
+// Cutscenes the game letterboxes itself with two black bars (untextured 2D quads, full width, from
+// the screen's top and bottom edges to the same distance from the centre) fill the wide screen with
+// the band between the bars: the bars are hidden and the full-screen 3D is zoomed by 1 / band height
+// from the next frame. Its view is then the original's, slightly narrower than 4:3, so a set built
+// only for the 4:3 view never shows its ends (Jimmy Neutron Boy Genius, user 2026-11-20).
+extern const Info<bool> GFX_WIDESCREEN_HUD_LETTERBOX_ZOOM;
+// In a stretched menu, 2D that is not a full-screen layer keeps its 4:3 shape around the centre while
+// full-screen layers (a backdrop) still fill the width: for menus built of round art that stretching
+// turns into ovals (NHL Hitz Pro's VS screen: team discs, VS, logo coins). Per game, default off.
+extern const Info<bool> GFX_WIDESCREEN_HUD_MENU_KEEP_SHAPE;
+// 2D drawn in a gameplay frame before its first 3D scene draw is left as drawn: for a game that
+// draws a texture in 2D at the start of each frame (a shadow map), copies it and clears the screen.
+extern const Info<bool> GFX_WIDESCREEN_HUD_PRE_SCENE;
+// A game that draws its whole 2D layer (screen clear, bloom tiles, letterbox bars, HUD, text) with
+// the scene's own camera, so a widescreen code squeezes it into the middle of the picture (Shamu's
+// Deep Sea Adventures): draws at one view depth inside the 4:3 view that cover its width, are listed
+// screen copies or are not depth-tested are un-widened, and pieces are then placed like 2D.
+extern const Info<bool> GFX_WIDESCREEN_HUD_FLAT_LAYERS;
+extern const Info<bool> GFX_WIDESCREEN_HUD_CENTER_WINDOWS;
+// Every perspective projection loaded into the GPU is made 4/3 wider (m00 and m02 x3/4), for a game
+// whose projections no code can reach: ones baked into display lists it loads with its data
+// (Donkey Konga 2's stage backgrounds). Like a code, it changes what the hardware gets.
+extern const Info<bool> GFX_WIDESCREEN_PROJECTION;
+// A 2D game whose screen is a view of a larger world: every 2D draw keeps its shape around the
+// centre (showing what the game drew past the 4:3 edges), and only layers covering exactly the
+// screen (fog, dims, letterbox bars) fill the 16:9 width.
+extern const Info<bool> GFX_WIDESCREEN_HUD_2D_WIDE;
+// Keeps the HUD of gameplay at its 4:3 layout around the centre instead of pinning it to the screen
+// edges, for a HUD whose untextured boxes and text would come apart pinned piece by piece (Lord of
+// the Rings: The Third Age's battle menus). Full-screen layers still fill the width in gameplay.
+extern const Info<bool> GFX_WIDESCREEN_HUD_KEEP_LAYOUT;
+// Shows frames that are not gameplay (menus) at 4:3 with black side bars, as in the original, for a
+// game whose menus draw widened 3D over a picture kept at its shape (fog in front of a title picture
+// would show beside it).
+extern const Info<bool> GFX_WIDESCREEN_HUD_MENU_SIDE_BARS;
+// The part of the framebuffer the game draws its picture in (640 x 480 unless the game renders
+// smaller and has the video output scale it up, e.g. 512 x 384).
+// Projection aspects (y scale over x scale, comma-separated) other than the viewport's and 4:3 that
+// a game uses for 3D drawn as part of a 4:3 layout (menus), so it is placed like 2D.
+extern const Info<std::string> GFX_WIDESCREEN_HUD_FLAT_ASPECTS;
+// 3D scene draws a frame needs to count as gameplay, whose HUD is pinned to the screen edges (0 =
+// the default, 16). A game drawing few, large 3D pieces needs fewer; a very high number keeps the
+// whole HUD at its 4:3 layout.
+extern const Info<int> GFX_WIDESCREEN_HUD_MIN_SCENE_DRAWS;
+// How close to both sides (normalized, out of 1.0) a 2D layer must reach to count as full-screen
+// (0 = the default, 0.97). Lower for a game whose full-screen layers stop short of an edge.
+extern const Info<float> GFX_WIDESCREEN_HUD_SCREEN_EDGE;
+// Pieces of one 2D draw on the same line count as one element across a gap up to this wide
+// (normalized, 0 = off), for a game that draws an icon in the middle of a line of text.
+extern const Info<float> GFX_WIDESCREEN_HUD_LINE_GAP;
+// The width of the picture in framebuffer pixels (640). 0 = the width of the last frame copied out
+// to the video output, for a game whose picture changes width (a collection showing emulated games
+// in a narrower picture than its menus).
+extern const Info<int> GFX_WIDESCREEN_HUD_SCREEN_WIDTH;
+extern const Info<int> GFX_WIDESCREEN_HUD_SCREEN_HEIGHT;
 extern const Info<AspectMode> GFX_ASPECT_RATIO;
 extern const Info<int> GFX_CUSTOM_ASPECT_RATIO_WIDTH;
 extern const Info<int> GFX_CUSTOM_ASPECT_RATIO_HEIGHT;
@@ -180,6 +293,7 @@ extern const Info<bool> GFX_HACK_EARLY_XFB_OUTPUT;
 extern const Info<bool> GFX_HACK_COPY_EFB_SCALED;
 extern const Info<bool> GFX_HACK_EFB_EMULATE_FORMAT_CHANGES;
 extern const Info<bool> GFX_HACK_VERTEX_ROUNDING;
+extern const Info<bool> GFX_HACK_FLUSH_EVERY_DRAW;
 extern const Info<bool> GFX_HACK_VI_SKIP;
 extern const Info<u32> GFX_HACK_MISSING_COLOR_VALUE;
 extern const Info<bool> GFX_HACK_FAST_TEXTURE_SAMPLING;

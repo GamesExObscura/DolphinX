@@ -19,6 +19,7 @@
 #include "VideoCommon/PixelShaderManager.h"
 #include "VideoCommon/VertexLoaderManager.h"
 #include "VideoCommon/VertexManagerBase.h"
+#include "VideoCommon/VideoConfig.h"
 #include "VideoCommon/XFMemory.h"
 #include "VideoCommon/XFStateManager.h"
 
@@ -251,6 +252,15 @@ void LoadXFReg(u16 base_address, u8 transfer_size, const u8* data)
       ((u32*)&xfmem)[address] = value;
 
       data += 4;
+    }
+
+    // Per-game widescreen: a perspective projection loaded whole is made 4/3 wider.
+    if (g_ActiveConfig.bWidescreenProjection && base_address <= XFMEM_SETPROJECTION &&
+        end_address >= XFMEM_SETPROJECTION + 7 &&
+        xfmem.projection.type == ProjectionType::Perspective)
+    {
+      xfmem.projection.rawProjection[0] *= 0.75f;
+      xfmem.projection.rawProjection[1] *= 0.75f;
     }
   }
 }

@@ -201,6 +201,8 @@ add_executable(dolphin-emu
   Config/NewPatchDialog.h
   Config/PatchesWidget.cpp
   Config/PatchesWidget.h
+  Config/PortLockDialog.cpp
+  Config/PortLockDialog.h
   Config/PropertiesDialog.cpp
   Config/PropertiesDialog.h
   Config/SettingsWindow.cpp
@@ -436,6 +438,17 @@ add_executable(dolphin-emu
 )
 
 if (WIN32)
+  add_executable(nso_gc_ui_tests EXCLUDE_FROM_ALL
+    Config/NSOGameCubeWidgetTest.cpp
+    Config/NSOGameCubeWidget.cpp Config/NSOGameCubeWidget.h
+    Config/PortLockDialog.cpp Config/PortLockDialog.h
+    QtUtils/ModalMessageBox.cpp
+    ${CMAKE_SOURCE_DIR}/Source/UnitTests/StubHost.cpp
+  )
+  set_target_properties(nso_gc_ui_tests PROPERTIES AUTOMOC ON)
+  target_include_directories(nso_gc_ui_tests PRIVATE ${CMAKE_SOURCE_DIR}/Source/Core)
+  target_compile_definitions(nso_gc_ui_tests PRIVATE QT_NO_CAST_FROM_ASCII QT_NO_CAST_TO_ASCII)
+  target_link_libraries(nso_gc_ui_tests PRIVATE core uicommon Qt6::Widgets)
   target_sources(dolphin-emu PRIVATE
     Styles/Dark/dark.qrc
   )
@@ -488,6 +501,10 @@ if (NEED_QT_GUI_PRIVATE_COMPONENT)
 endif()
 
 if (WIN32)
+  target_sources(dolphin-emu PRIVATE
+    Config/NSOGameCubeWidget.cpp
+    Config/NSOGameCubeWidget.h
+  )
   target_link_libraries(dolphin-emu
   PRIVATE
     gdi32.lib
@@ -564,7 +581,7 @@ if (WIN32)
 
   set_target_properties(dolphin-emu PROPERTIES
     DEBUG_POSTFIX    D
-    OUTPUT_NAME      Dolphin
+    OUTPUT_NAME      DolphinX
     WIN32_EXECUTABLE TRUE
   )
   # Delegate to Qt's official deployment binary on Windows to copy over the necessary Qt-specific libraries, etc.
@@ -747,6 +764,8 @@ if(USE_MGBA)
     GBAHost.h
     GBAWidget.cpp
     GBAWidget.h
+    GBAWindowLayout.cpp
+    GBAWindowLayout.h
   )
 endif()
 
@@ -761,3 +780,22 @@ if(USE_RETRO_ACHIEVEMENTS)
     target_compile_definitions(dolphin-emu PRIVATE -DRC_CLIENT_SUPPORTS_RAINTEGRATION)
   endif()
 endif()
+
+
+# Native Wii-DS room UI and Windows LAN transport. Retain the existing NSO/port-lock targets.
+if(WIN32)
+  target_sources(dolphin-emu PRIVATE
+    PrivateRoom/Protocol.h
+    PrivateRoom/QtPrivateRoom.cpp
+    PrivateRoom/QtPrivateRoom.h
+    PrivateRoom/Room.h
+    PrivateRoom/WiiDSLan.cpp
+  )
+  target_link_libraries(dolphin-emu PRIVATE ws2_32 bcrypt iphlpapi)
+endif()
+
+# First-launch game-profile setup; Sys assets are copied by the existing Sys-data target.
+target_sources(dolphin-emu PRIVATE
+  DolphinXSetupDialog.cpp
+  DolphinXSetupDialog.h
+)

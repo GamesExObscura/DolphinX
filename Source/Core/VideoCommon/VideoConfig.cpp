@@ -9,6 +9,7 @@
 #include "Common/CPUDetect.h"
 #include "Common/CommonTypes.h"
 #include "Common/Contains.h"
+#include "Common/StringUtil.h"
 
 #include "Core/CPUThreadConfigCallback.h"
 #include "Core/Config/GraphicsSettings.h"
@@ -86,6 +87,58 @@ void VideoConfig::Refresh()
   iUsePresentDrawable = Config::Get(Config::GFX_MTL_USE_PRESENT_DRAWABLE);
 
   bWidescreenHack = Config::Get(Config::GFX_WIDESCREEN_HACK);
+  bWidescreenHUD = Config::Get(Config::GFX_WIDESCREEN_HUD);
+  const auto split_names = [](const std::string& list) {
+    std::vector<std::string> names;
+    for (std::string& name : SplitString(list, ','))
+    {
+      name = StripWhitespace(name);
+      if (!name.empty())
+        names.push_back(std::move(name));
+    }
+    return names;
+  };
+  widescreen_hud_stretch = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_STRETCH));
+  widescreen_hud_in_place = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_IN_PLACE));
+  widescreen_hud_left = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_LEFT));
+  widescreen_hud_center = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_CENTER));
+  widescreen_hud_right = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_RIGHT));
+  widescreen_hud_screen = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_SCREEN));
+  widescreen_hud_join = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_JOIN));
+  widescreen_hud_model = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_MODEL));
+  bWidescreenHUDModelOverlays = Config::Get(Config::GFX_WIDESCREEN_HUD_MODEL_OVERLAYS);
+  bWidescreenHUDScratchCopies = Config::Get(Config::GFX_WIDESCREEN_HUD_SCRATCH_COPIES);
+  widescreen_hud_world = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_WORLD));
+  widescreen_hud_past_edge = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_PAST_EDGE));
+  bWidescreenHUDStretchMenus = Config::Get(Config::GFX_WIDESCREEN_HUD_STRETCH_MENUS);
+  widescreen_hud_picture = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_PICTURE));
+  widescreen_hud_full_view = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_FULL_VIEW));
+  widescreen_hud_fill = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_FILL));
+  widescreen_hud_backdrop = split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_BACKDROP));
+  bWidescreenHUDWorldInPlace = Config::Get(Config::GFX_WIDESCREEN_HUD_WORLD_IN_PLACE);
+  bWidescreenHUDMemoryFrames = Config::Get(Config::GFX_WIDESCREEN_HUD_MEMORY_FRAMES);
+  bWidescreenHUDStretchMovies = Config::Get(Config::GFX_WIDESCREEN_HUD_STRETCH_MOVIES);
+  bWidescreenHUDLetterboxZoom = Config::Get(Config::GFX_WIDESCREEN_HUD_LETTERBOX_ZOOM);
+  bWidescreenHUDMenuKeepShape = Config::Get(Config::GFX_WIDESCREEN_HUD_MENU_KEEP_SHAPE);
+  bWidescreenHUDPreScene = Config::Get(Config::GFX_WIDESCREEN_HUD_PRE_SCENE);
+  bWidescreenHUDFlatLayers = Config::Get(Config::GFX_WIDESCREEN_HUD_FLAT_LAYERS);
+  bWidescreenHUDCenterWindows = Config::Get(Config::GFX_WIDESCREEN_HUD_CENTER_WINDOWS);
+  bWidescreenProjection = Config::Get(Config::GFX_WIDESCREEN_PROJECTION);
+  bWidescreenHUD2DWide = Config::Get(Config::GFX_WIDESCREEN_HUD_2D_WIDE);
+  bWidescreenHUDKeepLayout = Config::Get(Config::GFX_WIDESCREEN_HUD_KEEP_LAYOUT);
+  bWidescreenHUDMenuSideBars = Config::Get(Config::GFX_WIDESCREEN_HUD_MENU_SIDE_BARS);
+  widescreen_hud_flat_aspects.clear();
+  for (const std::string& value : split_names(Config::Get(Config::GFX_WIDESCREEN_HUD_FLAT_ASPECTS)))
+  {
+    float aspect = 0.0f;
+    if (TryParse(value, &aspect) && aspect > 0.0f)
+      widescreen_hud_flat_aspects.push_back(aspect);
+  }
+  iWidescreenHUDMinSceneDraws = Config::Get(Config::GFX_WIDESCREEN_HUD_MIN_SCENE_DRAWS);
+  fWidescreenHUDScreenEdge = Config::Get(Config::GFX_WIDESCREEN_HUD_SCREEN_EDGE);
+  fWidescreenHUDLineGap = Config::Get(Config::GFX_WIDESCREEN_HUD_LINE_GAP);
+  iWidescreenHUDScreenWidth = Config::Get(Config::GFX_WIDESCREEN_HUD_SCREEN_WIDTH);
+  iWidescreenHUDScreenHeight = Config::Get(Config::GFX_WIDESCREEN_HUD_SCREEN_HEIGHT);
   aspect_mode = Config::Get(Config::GFX_ASPECT_RATIO);
   custom_aspect_width = Config::Get(Config::GFX_CUSTOM_ASPECT_RATIO_WIDTH);
   custom_aspect_height = Config::Get(Config::GFX_CUSTOM_ASPECT_RATIO_HEIGHT);
@@ -188,6 +241,7 @@ void VideoConfig::Refresh()
   bCopyEFBScaled = Config::Get(Config::GFX_HACK_COPY_EFB_SCALED);
   bEFBEmulateFormatChanges = Config::Get(Config::GFX_HACK_EFB_EMULATE_FORMAT_CHANGES);
   bVertexRounding = Config::Get(Config::GFX_HACK_VERTEX_ROUNDING);
+  bFlushEveryDraw = Config::Get(Config::GFX_HACK_FLUSH_EVERY_DRAW);
   iEFBAccessTileSize = Config::Get(Config::GFX_HACK_EFB_ACCESS_TILE_SIZE);
   iMissingColorValue = Config::Get(Config::GFX_HACK_MISSING_COLOR_VALUE);
   bFastTextureSampling = Config::Get(Config::GFX_HACK_FAST_TEXTURE_SAMPLING);

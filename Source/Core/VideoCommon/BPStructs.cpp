@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "VideoCommon/BPStructs.h"
+#include "VideoCommon/VertexManagerBase.h"  // WHUD-DIAG (temporary)
 
 #include <algorithm>
 #include <cstring>
@@ -334,6 +335,13 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager& 
                       "fbStride: {} | fbHeight: {} | yScale: {}",
                       destAddr, srcRect.left, srcRect.top, srcRect.right, srcRect.bottom,
                       bpmem.copyTexSrcWH.x + 1, destStride, height, yScale);
+        // WHUD-DIAG (temporary)
+        if (g_vertex_manager && g_vertex_manager->IsWhudDumping())
+        {
+          INFO_LOG_FMT(VIDEO, "WHUD-DUMP X xfb copy dest {:08x} src {} {} {} {} stride {} lines {}",
+                       destAddr, srcRect.left, srcRect.top, srcRect.right, srcRect.bottom,
+                       destStride, height);
+        }
 
         bool is_depth_copy = bpmem.zcontrol.pixel_format == PixelFormat::Z24;
         g_texture_cache->CopyRenderTargetToTexture(

@@ -8,6 +8,7 @@
 
 #include "Common/FileUtil.h"
 #include "Common/IniFile.h"
+#include "Common/Logging/Log.h"
 #include "Common/MsgHandler.h"
 #include "Common/StringUtil.h"
 #include "Core/ConfigManager.h"
@@ -16,6 +17,7 @@
 #include "InputCommon/ControllerEmu/ControllerEmu.h"
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 #include "InputCommon/InputProfile.h"
+#include "InputCommon/PortLock.h"
 
 InputConfig::InputConfig(std::string ini_name, std::string gui_name,
                          std::string profile_directory_name, std::string profile_key)
@@ -92,6 +94,7 @@ bool InputConfig::LoadConfig()
         config = *inifile.GetOrCreateSection(controller->GetName());
       }
       controller->LoadConfig(&config);
+      ApplyPortLock(n);
       controller->UpdateReferences(g_controller_interface);
 
       // Next profile
@@ -106,12 +109,14 @@ bool InputConfig::LoadConfig()
     if (m_controllers.size() > 0)
     {
       m_controllers[0]->LoadDefaults(g_controller_interface);
+      ApplyPortLock(0);
       m_controllers[0]->UpdateReferences(g_controller_interface);
     }
     for (size_t i = 1; i < m_controllers.size(); ++i)
     {
       // Calling the base version just clears all settings without overwriting them with a default
       m_controllers[i]->EmulatedController::LoadDefaults(g_controller_interface);
+      ApplyPortLock(static_cast<int>(i));
       m_controllers[i]->UpdateReferences(g_controller_interface);
     }
     return false;
@@ -168,14 +173,37 @@ void InputConfig::RegisterHotplugCallback()
   // Update control references on all controllers
   // as configured devices may have been added or removed.
   m_hotplug_event_hook = g_controller_interface.RegisterDevicesChangedCallback([this] {
-    for (auto& controller : m_controllers)
-      controller->UpdateReferences(g_controller_interface);
+    for (int i = 0; i < GetControllerCount(); ++i)
+    {
+      // A locked controller may have come back with a different ID.
+      ApplyPortLock(i);
+      m_controllers[i]->UpdateReferences(g_controller_interface);
+    }
   });
 }
 
 void InputConfig::UnregisterHotplugCallback()
 {
   m_hotplug_event_hook.reset();
+}
+
+void InputConfig::ApplyPortLock(int index)
+{
+  if (!m_gamecube_port_locks || index < 0 || index >= GetControllerCount())
+    return;
+
+  const auto devq = InputCommon::PortLock::Resolve(index, g_controller_interface);
+  if (!devq)
+    return;
+
+  auto& controller = *m_controllers[index];
+  const auto lock = ControllerEmu::EmulatedController::GetStateLock();
+  if (controller.GetDefaultDevice() == *devq)
+    return;
+
+  NOTICE_LOG_FMT(CONTROLLERINTERFACE, "{} port {} follows its locked controller: {} (was {})",
+                 m_ini_name, index + 1, devq->ToString(), controller.GetDefaultDevice().ToString());
+  controller.SetDefaultDevice(*devq);
 }
 
 bool InputConfig::IsControllerControlledByGamepadDevice(int index) const

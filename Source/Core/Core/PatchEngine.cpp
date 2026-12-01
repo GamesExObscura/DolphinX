@@ -13,6 +13,7 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,7 @@
 
 #include "Common/Assert.h"
 #include "Common/Debug/MemoryPatches.h"
+#include "Common/FileUtil.h"
 #include "Common/IniFile.h"
 #include "Common/StringUtil.h"
 
@@ -32,6 +34,9 @@
 #include "Core/Debugger/PPCDebugInterface.h"
 #include "Core/GeckoCode.h"
 #include "Core/GeckoCodeConfig.h"
+#include "Core/HW/VideoInterface.h"
+#include "Core/PowerPC/BreakPoints.h"
+#include "Core/PowerPC/JitInterface.h"
 #include "Core/PowerPC/MMU.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/System.h"
@@ -345,6 +350,99 @@ bool ApplyFramePatches(Core::System& system)
 
   ApplyPatches(guard, s_on_frame);
   ApplyMemoryPatches(guard, s_on_frame_memory);
+
+  // WHUD-DIAG (temporary): with an "xfb_watch" file in the user folder, logs (MI log) every CPU
+  // write to the current XFB for the next 60 frame-patch passes.
+  {
+    static int s_xfb_watch = 0;
+    static u32 s_xfb_watch_addr = 0;
+    const std::string flag = File::GetUserPath(D_USER_IDX) + "xfb_watch";
+    if (File::Exists(flag))
+    {
+      File::Delete(flag);
+      s_xfb_watch_addr = system.GetVideoInterface().GetXFBAddressTop() | 0x80000000;
+      TMemCheck mc;
+      mc.start_address = s_xfb_watch_addr;
+      mc.end_address = s_xfb_watch_addr + 640 * 576 * 2 - 1;
+      mc.is_ranged = true;
+      mc.is_break_on_write = true;
+      mc.log_on_hit = true;
+      system.GetPowerPC().GetMemChecks().Add(std::move(mc));
+      NOTICE_LOG_FMT(MEMMAP, "XFB watch on {:08x}", s_xfb_watch_addr);
+      s_xfb_watch = 60;
+    }
+    else if (s_xfb_watch > 0 && --s_xfb_watch == 0)
+    {
+      system.GetPowerPC().GetMemChecks().Remove(s_xfb_watch_addr);
+      NOTICE_LOG_FMT(MEMMAP, "XFB watch off");
+    }
+  }
+
+  // WHUD-DIAG (temporary): a "mem_watch" file in the user folder holding
+  // "<address> <length> <r|w|rw> <frames>" logs (MI log) every matching CPU access for that many
+  // frame-patch passes. The address may be "*<pointer>+<offset>" (hex): the word at <pointer>,
+  // read now, plus <offset>. For finding the code that reads a camera's fields (culling).
+  {
+    static int s_mem_watch = 0;
+    static u32 s_mem_watch_addr = 0;
+    const std::string flag = File::GetUserPath(D_USER_IDX) + "mem_watch";
+    std::string spec;
+    if (File::Exists(flag) && File::ReadFileToString(flag, spec))
+    {
+      File::Delete(flag);
+      std::istringstream in(spec);
+      std::string where, mode;
+      u32 length = 4;
+      int frames = 2;
+      in >> where;
+      if (where == "bp")
+      {
+        // "bp <address> [frames]": a logging breakpoint (registers and LR in the MI log; needs
+        // Interface/DebugModeEnabled for the JIT to check it).
+        std::string at;
+        in >> at >> std::dec >> frames;
+        const u32 bp_address = std::stoul(at, nullptr, 16);
+        system.GetPowerPC().GetBreakPoints().Add(bp_address, false, true, std::nullopt);
+        system.GetJitInterface().ClearCache(guard);
+        NOTICE_LOG_FMT(MEMMAP, "Log breakpoint on {:08x}", bp_address);
+        where.clear();
+      }
+      if (!where.empty())
+      {
+      in >> std::hex >> length >> mode >> std::dec >> frames;
+      u32 address = 0;
+      if (where.starts_with("*"))
+      {
+        const size_t plus = where.find('+');
+        const u32 pointer = std::stoul(where.substr(1, plus - 1), nullptr, 16);
+        const u32 offset = plus == std::string::npos ? 0 : std::stoul(where.substr(plus + 1), nullptr, 16);
+        address = PowerPC::MMU::HostRead<u32>(guard, pointer) + offset;
+      }
+      else
+      {
+        address = std::stoul(where, nullptr, 16);
+      }
+      if (s_mem_watch > 0)
+        system.GetPowerPC().GetMemChecks().Remove(s_mem_watch_addr);
+      TMemCheck mc;
+      mc.start_address = address;
+      mc.end_address = address + std::max(length, 1u) - 1;
+      mc.is_ranged = length > 1;
+      mc.is_break_on_read = mode.find('r') != std::string::npos;
+      mc.is_break_on_write = mode.find('w') != std::string::npos;
+      mc.log_on_hit = true;
+      system.GetPowerPC().GetMemChecks().Add(std::move(mc));
+      s_mem_watch_addr = address;
+      s_mem_watch = std::max(frames, 1);
+      NOTICE_LOG_FMT(MEMMAP, "Mem watch on {:08x}..{:08x} {}", address, address + length - 1, mode);
+      }
+    }
+    else if (s_mem_watch > 0 && --s_mem_watch == 0)
+    {
+      system.GetPowerPC().GetMemChecks().Remove(s_mem_watch_addr);
+      NOTICE_LOG_FMT(MEMMAP, "Mem watch off");
+    }
+  }
 
   // Run the Gecko code handler
   Gecko::RunCodeHandler(guard);

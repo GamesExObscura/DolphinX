@@ -3,14 +3,20 @@
 
 #include "VideoCommon/VertexManagerBase.h"
 
+#include <algorithm>  // WHUD-DIAG (TEST ONLY)
 #include <array>
+#include <cctype>     // WHUD-DIAG (TEST ONLY)
 #include <cmath>
 #include <memory>
+#include <set>
+
+#include <fmt/ranges.h>
 
 #include "Common/ChunkFile.h"
 #include "Common/CommonTypes.h"
 #include "Common/Contains.h"
 #include "Common/EnumMap.h"
+#include "Common/FileUtil.h"
 #include "Common/Logging/Log.h"
 #include "Common/MathUtil.h"
 #include "Common/SmallVector.h"
@@ -18,6 +24,8 @@
 #include "Core/DolphinAnalytics.h"
 #include "Core/HW/SystemTimers.h"
 #include "Core/System.h"
+#include "Core/HW/VideoInterface.h"   // WHUD-DIAG (temporary)
+#include "VideoCommon/Widescreen.h"  // WHUD-DIAG (temporary)
 
 #include "VideoCommon/AbstractGfx.h"
 #include "VideoCommon/BPMemory.h"
@@ -36,6 +44,7 @@
 #include "VideoCommon/PixelShaderManager.h"
 #include "VideoCommon/Statistics.h"
 #include "VideoCommon/TextureCacheBase.h"
+#include "VideoCommon/VertexLoaderBase.h"
 #include "VideoCommon/VertexLoaderManager.h"
 #include "VideoCommon/VertexShaderManager.h"
 #include "VideoCommon/VideoBackendBase.h"
@@ -144,6 +153,13 @@ bool VertexManagerBase::AreAllVerticesCulled(VertexLoaderBase* loader,
                                              u32 count)
 {
   return m_cpu_cull.AreAllVerticesCulled(loader, primitive, src, count);
+}
+
+void VertexManagerBase::AddWidescreenHUDVertices(VertexLoaderBase* loader,
+                                                 OpcodeDecoder::Primitive primitive, u8* vertices,
+                                                 u32 count)
+{
+  m_widescreen_hud_batch.Add(loader->m_native_vtx_decl, primitive, vertices, count);
 }
 
 DataReader VertexManagerBase::PrepareForAdditionalData(OpcodeDecoder::Primitive primitive,
@@ -564,7 +580,7 @@ void VertexManagerBase::Flush()
   std::array<SamplerState, 8> samplers;
   if (!m_cull_all)
   {
-    if (!g_ActiveConfig.bGraphicMods)
+    if (!g_ActiveConfig.bGraphicMods && !WidescreenHUD::NeedsTextureNames())
     {
       for (const u32 i : used_textures)
       {
@@ -588,6 +604,13 @@ void VertexManagerBase::Flush()
             texture_names.push_back(cache_entry->texture_info_name);
             texture_units.push_back(i);
           }
+          // WHUD-DIAG (TEST ONLY): where each texture of a dumped draw comes from.
+          if (m_whud_dump)
+          {
+            INFO_LOG_FMT(VIDEO, "WHUD-DUMP T unit {} addr {:08x} size {} hash {:016x} name {}", i,
+                         cache_entry->addr, cache_entry->size_in_bytes, cache_entry->hash,
+                         cache_entry->texture_info_name);
+          }
 
           const float custom_tex_scale = cache_entry->GetWidth() / float(cache_entry->native_width);
           samplers[i] = TextureCacheBase::GetSamplerState(
@@ -596,6 +619,56 @@ void VertexManagerBase::Flush()
       }
     }
   }
+  if (WidescreenHUD::IsSceneDraw())
+    m_widescreen_hud_frame.OnSceneDraw();
+  // WHUD-DIAG (temporary): with a "whud_dump" file in the user folder, logs every draw of the
+  // next frame.
+  const WidescreenHUD::Bounds diag_bounds = m_widescreen_hud_batch.Extent();
+  const size_t diag_pieces = m_widescreen_hud_batch.PieceCount();
+  const std::string diag_vertices = m_whud_dump && !m_whud_vtx_filter.empty() ?
+                                        m_widescreen_hud_batch.DumpVertices() :
+                                        std::string();
+  const WidescreenHUD::Adjustment hud =
+      m_widescreen_hud_frame.Decide(m_widescreen_hud_batch, texture_names);
+  WidescreenHUD::SetViewportAdjustment(hud.viewport ? hud : WidescreenHUD::Adjustment{});
+  WidescreenHUD::SetScissorAdjustment(hud.viewport ? WidescreenHUD::Adjustment{} : hud);
+  vertex_shader_manager.SetWidescreenHUDAdjustment(hud.viewport ? WidescreenHUD::Adjustment{} :
+                                                                  hud);
+  if (m_whud_dump)
+  {
+    const auto& raw = xfmem.projection.rawProjection;
+    const auto adj = vertex_shader_manager.GetWidescreenHUDAdjustment();
+    INFO_LOG_FMT(
+        VIDEO,
+        "WHUD-DUMP {} [{}] vp cx {:.0f} w {:.0f} cy {:.0f} h {:.0f} proj {:.3f} {:.3f} "
+        "{:.3f} {:.3f} z {}{} idx {} x {:.3f}..{:.3f} y {:.3f}..{:.3f} pieces {} adj {:.2f} {:.3f} "
+        "scissor x {}..{} y {}..{}",
+        xfmem.projection.type == ProjectionType::Perspective ? "P" : "O",
+        fmt::join(texture_names, ","), xfmem.viewport.xOrig - 342, xfmem.viewport.wd * 2,
+        xfmem.viewport.yOrig - 342, xfmem.viewport.ht * -2, raw[0], raw[1], raw[2], raw[3],
+        bpmem.zmode.test_enable ? "T" : "-", bpmem.zmode.update_enable ? "W" : "-",
+        m_index_generator.GetIndexLen(), diag_bounds.min_x, diag_bounds.max_x, diag_bounds.min_y,
+        diag_bounds.max_y, diag_pieces, adj.scale, adj.offset,
+        static_cast<int>(bpmem.scissorTL.x) - 342, static_cast<int>(bpmem.scissorBR.x) - 342,
+        static_cast<int>(bpmem.scissorTL.y) - 342, static_cast<int>(bpmem.scissorBR.y) - 342);
+    // The draw's position matrix (default index): its translation is where the object sits in
+    // view space, to find it in RAM.
+    const u32 mtx = g_main_cp_state.matrix_index_a.PosNormalMtxIdx & 0x3f;
+    const float* m = &xfmem.posMatrices[mtx * 4];
+    INFO_LOG_FMT(VIDEO, "WHUD-DUMP M mtx {} row0 {:.4f} {:.4f} {:.4f} {:.4f} row1 {:.4f} {:.4f} {:.4f} "
+                        "{:.4f} row2 {:.4f} {:.4f} {:.4f} {:.4f}",
+                 mtx, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11]);
+    // With a "whud_vtx" file in the user folder holding part of a texture name: the vertices of
+    // every dumped draw using a matching texture (seams between a box's quads, Mario Party 7).
+    if (!m_whud_vtx_filter.empty() &&
+        std::any_of(texture_names.begin(), texture_names.end(), [&](const std::string& name) {
+          return name.find(m_whud_vtx_filter) != std::string::npos;
+        }))
+    {
+      INFO_LOG_FMT(VIDEO, "WHUD-DUMP VTX{}", diag_vertices);
+    }
+  }
+  m_widescreen_hud_batch.Reset();
   vertex_shader_manager.SetConstants(texture_names, xf_state_manager);
   if (!bpmem.genMode.zfreeze)
   {
@@ -668,6 +741,9 @@ void VertexManagerBase::Flush()
 
     // The EFB cache is now potentially stale.
     g_framebuffer_manager->FlagPeekCacheAsOutOfDate();
+
+    // After the draw, as a clear runs a flush of its own.
+    m_widescreen_hud_frame.CoverSideBars();
   }
 
   if (xfmem.numTexGen.numTexGens != bpmem.genMode.numtexgens)
@@ -994,8 +1070,50 @@ void VertexManagerBase::OnEFBCopyToRAM()
   g_gfx->Flush();
 }
 
+void VertexManagerBase::OnXFBCopy()
+{
+  m_widescreen_hud_frame.ClearMenuSideBars();
+}
+
 void VertexManagerBase::OnEndFrame()
 {
+  m_widescreen_hud_frame.Reset();
+  // WHUD-DIAG (temporary)
+  if (m_whud_dump)
+  {
+    // A present with nothing drawn (a 30 fps game shows each picture twice): keep the dump going
+    // into the next frame, up to 8 times.
+    if (m_draw_counter == 0 && m_whud_dump_empty_frames < 8)
+    {
+      ++m_whud_dump_empty_frames;
+    }
+    else
+    {
+      const auto& vi = Core::System::GetInstance().GetVideoInterface();
+      INFO_LOG_FMT(VIDEO, "WHUD-DUMP V vi aspect {:.3f} xfb top {:08x} wide {}", vi.GetAspectRatio(),
+                   vi.GetXFBAddressTop(), g_widescreen && g_widescreen->IsGameWidescreen());
+      INFO_LOG_FMT(VIDEO, "WHUD-DUMP end of frame");
+      m_whud_dump = false;
+    }
+  }
+  const std::string dump_flag = File::GetUserPath(D_USER_IDX) + "whud_dump";
+  if (WidescreenHUD::IsActive() && File::Exists(dump_flag))
+  {
+    File::Delete(dump_flag);
+    m_whud_dump = true;
+    m_whud_dump_empty_frames = 0;
+    m_whud_vtx_filter.clear();
+    const std::string vtx_flag = File::GetUserPath(D_USER_IDX) + "whud_vtx";
+    if (File::Exists(vtx_flag) && File::ReadFileToString(vtx_flag, m_whud_vtx_filter))
+    {
+      while (!m_whud_vtx_filter.empty() && std::isspace(static_cast<unsigned char>(m_whud_vtx_filter.back())))
+        m_whud_vtx_filter.pop_back();
+    }
+    INFO_LOG_FMT(VIDEO, "WHUD-DUMP start of frame");
+  }
+  // While dumping, widened 3D is measured too, so the dump shows where each scene draw lands
+  // (finding games that cull to their 4:3 view).
+  WidescreenHUD::SetDumpMeasure(m_whud_dump);
   m_draw_counter = 0;
   m_last_efb_copy_draw_counter = 0;
   m_scheduled_command_buffer_kicks.clear();

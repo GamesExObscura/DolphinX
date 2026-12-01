@@ -34,6 +34,7 @@ void Initialize()
       s_config.CreateController<GCKeyboard>(i);
   }
 
+  s_config.EnableGameCubePortLocks();
   s_config.RegisterHotplugCallback();
 
   // Load the saved controller config

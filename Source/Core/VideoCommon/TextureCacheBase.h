@@ -137,6 +137,8 @@ struct TCacheEntry
   bool should_force_safe_hashing = false;  // for XFB
   bool is_xfb_copy = false;
   bool is_xfb_container = false;
+  // An XFB read from guest RAM with no EFB copy stitched in: a frame the CPU drew itself.
+  bool xfb_from_memory = false;
   u64 id = 0;
   u32 content_semaphore = 0;  // Counts up
 

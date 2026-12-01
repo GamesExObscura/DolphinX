@@ -7,6 +7,8 @@
 #include <span>
 #include <unordered_set>
 
+#include <fmt/format.h>
+
 #include "Common/Logging/Log.h"
 #include "Common/ScopeGuard.h"
 
@@ -276,6 +278,28 @@ std::string Gamepad::GetSource() const
 SDL_JoystickID Gamepad::GetSDLInstanceID() const
 {
   return SDL_GetJoystickID(m_joystick);
+}
+
+Core::Device::PhysicalId Gamepad::GetPhysicalId() const
+{
+  PhysicalId id;
+
+  // The serial follows the controller between USB ports and Bluetooth (it's the MAC address on
+  // Nintendo and PlayStation pads). Vendor/product keep different models' serials apart.
+  const char* const serial = SDL_GetJoystickSerial(m_joystick);
+  if (serial != nullptr && *serial != '\0')
+  {
+    id.serial = fmt::format("{:04x}:{:04x}:{}", SDL_GetJoystickVendor(m_joystick),
+                            SDL_GetJoystickProduct(m_joystick), serial);
+  }
+
+  // The hardware path tells apart identical pads without serials, as long as each stays on its
+  // port.
+  const char* const path = SDL_GetJoystickPath(m_joystick);
+  if (path != nullptr)
+    id.path = path;
+
+  return id;
 }
 
 std::string Gamepad::Button::GetName() const

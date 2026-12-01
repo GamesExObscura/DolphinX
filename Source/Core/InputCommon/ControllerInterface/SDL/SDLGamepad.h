@@ -330,6 +330,7 @@ public:
   std::string GetName() const override;
   std::string GetSource() const override;
   SDL_JoystickID GetSDLInstanceID() const;
+  PhysicalId GetPhysicalId() const override;
   Core::DeviceRemoval UpdateInput() override
   {
     UpdateBatteryLevel();

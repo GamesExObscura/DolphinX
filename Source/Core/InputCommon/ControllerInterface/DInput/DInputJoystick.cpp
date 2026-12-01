@@ -10,6 +10,7 @@
 #include <type_traits>
 
 #include <fmt/format.h>
+#include <fmt/ranges.h>
 
 #include "Common/HRWrap.h"
 #include "Common/Logging/Log.h"
@@ -209,6 +210,19 @@ Joystick::~Joystick()
 std::string Joystick::GetName() const
 {
   return GetDeviceName(m_device);
+}
+
+Core::Device::PhysicalId Joystick::GetPhysicalId() const
+{
+  // DirectInput keeps a device's instance GUID stable on this machine across reconnects.
+  DIDEVICEINSTANCE info = {};
+  info.dwSize = sizeof(info);
+  if (FAILED(m_device->GetDeviceInfo(&info)))
+    return {};
+
+  const GUID& guid = info.guidInstance;
+  return {.path = fmt::format("{:08x}-{:04x}-{:04x}-{:02x}", guid.Data1, guid.Data2, guid.Data3,
+                              fmt::join(guid.Data4, ""))};
 }
 
 std::string Joystick::GetSource() const

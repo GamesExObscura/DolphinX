@@ -3,13 +3,15 @@
 
 #include "Common/Version.h"
 
+#include "Common/DolphinXVersion.h"
+
 #include <string>
 
 #include "Common/scmrev.h"
 
 namespace Common
 {
-#define EMULATOR_NAME "Dolphin"
+#define EMULATOR_NAME DOLPHINX_PRODUCT_NAME
 
 #ifdef _DEBUG
 #define BUILD_TYPE_STR "Debug "
@@ -27,17 +29,7 @@ const std::string& GetEmulatorName()
 
 const std::string& GetScmRevStr()
 {
-  static const std::string scm_rev_str = EMULATOR_NAME " "
-  // Note this macro can be empty if the master branch does not exist.
-#if 1 - SCM_COMMITS_AHEAD_MASTER - 1 != 0
-                                                       "[" SCM_BRANCH_STR "] "
-#endif
-
-#ifdef __INTEL_COMPILER
-      BUILD_TYPE_STR SCM_DESC_STR "-ICC";
-#else
-      BUILD_TYPE_STR SCM_DESC_STR;
-#endif
+  static const std::string scm_rev_str = BUILD_TYPE_STR DOLPHINX_DISPLAY_NAME;
   return scm_rev_str;
 }
 

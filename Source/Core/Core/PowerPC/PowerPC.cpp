@@ -650,6 +650,10 @@ bool PowerPCManager::CheckBreakPoints()
                    m_ppc_state.gpr[4], m_ppc_state.gpr[5], m_ppc_state.gpr[6], m_ppc_state.gpr[7],
                    m_ppc_state.gpr[8], m_ppc_state.gpr[9], m_ppc_state.gpr[10], m_ppc_state.gpr[11],
                    m_ppc_state.gpr[12], LR(m_ppc_state));
+    // WHUD-DIAG (temporary): float arguments too.
+    NOTICE_LOG_FMT(MEMMAP, "BPF {:08x} f1={} f2={} f3={} f4={}", m_ppc_state.pc,
+                   m_ppc_state.ps[1].PS0AsDouble(), m_ppc_state.ps[2].PS0AsDouble(),
+                   m_ppc_state.ps[3].PS0AsDouble(), m_ppc_state.ps[4].PS0AsDouble());
   }
   if (bp->break_on_hit)
     return true;

@@ -8,16 +8,22 @@
 #include <fmt/format.h>
 
 #include <QAction>
+#include <QActionGroup>
 #include <QCloseEvent>
 #include <QContextMenuEvent>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileDialog>
+#include <QGuiApplication>
 #include <QIcon>
 #include <QMenu>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QMoveEvent>
 #include <QPainter>
+#include <QResizeEvent>
+#include <QScreen>
+#include <QTimer>
 
 #include "AudioCommon/AudioCommon.h"
 #include "Core/Config/MainSettings.h"
@@ -29,6 +35,7 @@
 #include "Core/Movie.h"
 #include "Core/NetPlayProto.h"
 #include "Core/System.h"
+#include "DolphinQt/GBAWindowLayout.h"
 #include "DolphinQt/QtUtils/DolphinFileDialog.h"
 #include "DolphinQt/QtUtils/ModalMessageBox.h"
 #include "DolphinQt/Resources.h"
@@ -77,6 +84,12 @@ GBAWidget::GBAWidget(std::weak_ptr<HW::GBA::Core> core, const HW::GBA::CoreInfo&
     visible = !netplay_pad->hide_gba;
   }
 
+  // Created first: the resize and show below already send the move/resize events that use it.
+  m_save_timer = new QTimer(this);
+  m_save_timer->setSingleShot(true);
+  m_save_timer->setInterval(500);
+  connect(m_save_timer, &QTimer::timeout, this, &GBAWidget::SaveSettings);
+
   setWindowIcon(Resources::GetAppIcon());
   setAcceptDrops(true);
   resize(m_core_info.width, m_core_info.height);
@@ -88,10 +101,13 @@ GBAWidget::GBAWidget(std::weak_ptr<HW::GBA::Core> core, const HW::GBA::CoreInfo&
 
   LoadSettings();
   UpdateTitle();
+
+  GBAWindowLayout::Register(this);
 }
 
 GBAWidget::~GBAWidget()
 {
+  GBAWindowLayout::Unregister(this);
   SaveSettings();
 }
 
@@ -341,6 +357,8 @@ void GBAWidget::LoadSettings()
   QString key = QStringLiteral("gbawidget/geometry%1").arg(m_local_pad + 1);
   if (settings.contains(key))
     restoreGeometry(settings.value(key).toByteArray());
+  else
+    m_needs_initial_placement = true;
 
   key = QStringLiteral("gbawidget/interframeblending%1").arg(m_local_pad + 1);
   if (settings.contains(key))
@@ -355,6 +373,59 @@ void GBAWidget::SaveSettings()
   settings.setValue(QStringLiteral("gbawidget/geometry%1").arg(m_local_pad + 1), saveGeometry());
   settings.setValue(QStringLiteral("gbawidget/interframeblending%1").arg(m_local_pad + 1),
                     m_interframe_blending);
+  // Write it out now; QSettings otherwise holds changes until later, and a crash would drop them.
+  settings.sync();
+}
+
+void GBAWidget::AddLayoutMenu(QMenu* menu)
+{
+  auto* layout_menu = new QMenu(tr("Window Layout"), menu);
+  auto* mode_group = new QActionGroup(layout_menu);
+
+  const auto add_mode = [&](const QString& text, GBAWindowLayout::Mode mode) {
+    auto* action = new QAction(text, mode_group);
+    action->setCheckable(true);
+    action->setChecked(GBAWindowLayout::GetMode() == mode);
+    connect(action, &QAction::triggered, this, [mode] { GBAWindowLayout::SetMode(mode); });
+    layout_menu->addAction(action);
+  };
+  add_mode(tr("&Remember Position"), GBAWindowLayout::Mode::RememberPosition);
+  add_mode(tr("&Grid (Fill the Screen)"), GBAWindowLayout::Mode::Grid);
+  add_mode(tr("&Corners (On Top of the Game)"), GBAWindowLayout::Mode::Corners);
+
+  auto* corner_size_menu = new QMenu(tr("Corner &Size"), layout_menu);
+  auto* corner_size_group = new QActionGroup(corner_size_menu);
+  for (int scale = 1; scale <= 3; ++scale)
+  {
+    auto* action = new QAction(tr("%1x").arg(scale), corner_size_group);
+    action->setCheckable(true);
+    action->setChecked(GBAWindowLayout::GetCornerScale() == scale);
+    connect(action, &QAction::triggered, this, [scale] { GBAWindowLayout::SetCornerScale(scale); });
+    corner_size_menu->addAction(action);
+  }
+  layout_menu->addMenu(corner_size_menu);
+
+  const QList<QScreen*> screens = QGuiApplication::screens();
+  if (screens.size() > 1)
+  {
+    layout_menu->addSeparator();
+    auto* screen_group = new QActionGroup(layout_menu);
+    QString current = GBAWindowLayout::GetScreenName();
+    if (current.isEmpty())
+      current = QGuiApplication::primaryScreen()->name();
+
+    for (int i = 0; i < screens.size(); ++i)
+    {
+      const QString name = screens[i]->name();
+      auto* action = new QAction(tr("Screen %1").arg(i + 1), screen_group);
+      action->setCheckable(true);
+      action->setChecked(name == current);
+      connect(action, &QAction::triggered, this, [name] { GBAWindowLayout::SetScreenName(name); });
+      layout_menu->addAction(action);
+    }
+  }
+
+  menu->addMenu(layout_menu);
 }
 
 bool GBAWidget::CanControlCore()
@@ -462,6 +533,7 @@ void GBAWidget::contextMenuEvent(QContextMenuEvent* event)
   menu->addAction(mute_action);
   menu->addSeparator();
   menu->addMenu(options_menu);
+  AddLayoutMenu(menu);
 
   savefile_menu->addAction(save_import_action);
   savefile_menu->addAction(save_export_action);
@@ -511,6 +583,18 @@ void GBAWidget::mouseMoveEvent(QMouseEvent* event)
     return;
   auto event_pos = event->globalPosition().toPoint();
   move(event_pos - m_move_pos - (geometry().topLeft() - pos()));
+}
+
+void GBAWidget::moveEvent(QMoveEvent* event)
+{
+  QWidget::moveEvent(event);
+  m_save_timer->start();
+}
+
+void GBAWidget::resizeEvent(QResizeEvent* event)
+{
+  QWidget::resizeEvent(event);
+  m_save_timer->start();
 }
 
 void GBAWidget::paintEvent(QPaintEvent* event)

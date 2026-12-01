@@ -1,0 +1,24 @@
+{
+  "meta": {
+    "title": "Hydro Thunder placeholder marker repair",
+    "author": "DolphinX",
+    "description": "Suppresses only the red-X placeholder particle texture; does not replace spray artwork."
+  },
+  "groups": [
+    {
+      "name": "placeholder",
+      "targets": [
+        {
+          "type": "draw_started",
+          "texture_filename": "tex1_32x64_m_251790b3042f557a_14"
+        }
+      ]
+    }
+  ],
+  "features": [
+    {
+      "group": "placeholder",
+      "action": "skip"
+    }
+  ]
+}

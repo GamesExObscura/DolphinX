@@ -3,8 +3,12 @@
 
 #pragma once
 
+#include <array>
+#include <chrono>
 #include <deque>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "Common/CommonTypes.h"
 #include "Common/EnumFormatter.h"
@@ -12,6 +16,10 @@
 #include "Common/Network.h"
 #include "Common/Swap.h"
 #include "Core/IOS/Device.h"
+#include "Core/IOS/Network/WD/WiiDSBridgeDisconnect.h"
+#include "Core/IOS/Network/WD/WiiDSBridgeMultiplayer.h"
+
+#include <SFML/Network/UdpSocket.hpp>
 
 namespace IOS::HLE::WD
 {
@@ -51,6 +59,7 @@ public:
   };
 
   NetWDCommandDevice(EmulationKernel& ios, const std::string& device_name);
+  ~NetWDCommandDevice() override;
 
   std::optional<IPCReply> Open(const OpenRequest& request) override;
   std::optional<IPCReply> Close(u32 fd) override;
@@ -158,6 +167,19 @@ private:
   IPCReply GetLinkState(const IOCtlVRequest& request) const;
   IPCReply Disassociate(const IOCtlVRequest& request);
   IPCReply GetInfo(const IOCtlVRequest& request) const;
+  void SendBridgeBeacon(const IOCtlVRequest& request);
+  sf::Socket::Status SendBridgeBeaconToPeer(const WD::WiiDSBridgePeer& peer,
+                                            std::size_t* packet_size = nullptr);
+  void SendBridgeFrame(const IOCtlVRequest& request);
+  void ClearBridgePeer();
+  void RemoveBridgePeer(unsigned short port, u16 reason, bool notify);
+  void QueueBridgeDisconnect(const WD::WiiDSBridgeClient& client, u16 reason);
+  void ProcessBridgeRounds();
+  void StopBridgeSession();
+  void WriteBridgeDiagnostic(std::string_view message) const;
+  void SendBridgeManagementResponse(const u8* request_frame, std::size_t frame_size,
+                                    u8 response_subtype, u8 channel, unsigned short port,
+                                    u16 aid = 0, u16 status = 0);
 
   s32 m_ipc_owner_fd = -1;
   WD::Mode m_mode = WD::Mode::NotInitialized;
@@ -171,7 +193,39 @@ private:
 
   Common::Flag m_clear_all_requests;
   std::deque<u32> m_recv_frame_requests;
+  std::deque<std::vector<u8>> m_wii_ds_bridge_received_frames;
   std::deque<u32> m_recv_notification_requests;
+  std::deque<std::array<u8, 0x94>> m_wii_ds_bridge_notifications;
+  sf::UdpSocket m_wii_ds_bridge_socket;
+  bool m_wii_ds_bridge_enabled = false;
+  bool m_wii_ds_bridge_diagnostics = false;
+  u64 m_wii_ds_diagnostic_hellos = 0;
+  u64 m_wii_ds_diagnostic_rx_frames = 0;
+  u64 m_wii_ds_diagnostic_tx_frames = 0;
+  u64 m_wii_ds_diagnostic_recv_frames = 0;
+  u64 m_wii_ds_diagnostic_notifications = 0;
+  u64 m_wii_ds_diagnostic_beacons = 0;
+  u64 m_wii_ds_diagnostic_upgrade_required = 0;
+  // Host-only tracing counters: never serialized or used by the radio protocol.
+  u64 m_wii_ds_diagnostic_session = 0;
+  mutable u64 m_wii_ds_diagnostic_records = 0;
+  mutable bool m_wii_ds_diagnostic_full = false;
+  std::array<u64, 32> m_wii_ds_diagnostic_ioctl_counts{};
+  u64 m_wii_ds_diagnostic_rejects = 0;
+  // Canonical native beacon body (timestamp 2 + Nintendo game info 128), not
+  // a wire packet. Fresh and replayed advertisements share one encoder.
+  std::vector<u8> m_wii_ds_bridge_beacon;
+  WD::WiiDSBridgePeerTable m_wii_ds_bridge_peers;
+  WD::WiiDSBridgeRounds m_wii_ds_bridge_rounds;
+  std::chrono::steady_clock::time_point m_wii_ds_bridge_last_hello{};
+  std::chrono::steady_clock::time_point m_wii_ds_bridge_last_bind{};
+  std::chrono::steady_clock::time_point m_wii_ds_bridge_last_beacon_event{};
+  bool m_wii_ds_bridge_announced = false;
+  bool m_wii_ds_native_disconnect_enabled = false;
+  bool m_wii_ds_mp_config_enabled = false;
+  u32 m_wii_ds_mp_config_samples = 0;
+  std::array<u8, 16> m_wii_ds_mp_config_last{};
+  u32 m_wii_ds_beacon_sent_events = 0;
 };
 }  // namespace IOS::HLE
 
