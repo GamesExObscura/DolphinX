@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "revision": "2026-11-30",
+  "revision": "2027-01-01",
   "excluded_game_families": [
     "GNM",
     "G5N",
@@ -718,13 +718,20 @@
     {
       "id": "GALE01",
       "source_sha256": "ce04698a15345f6fbe81c885a998d0c3dff05b8894f391a44b9ae22c7520ca39",
+      "replaces": [
+        "f30f694ca19646eb7b071e3cdf5d4c2e07bd8999352943c36d0cf19d4626a99d"
+      ],
       "widescreen": {
         "file": "widescreen/GALE01.ini",
-        "sha256": "35ea9f9082aa8aeabca10475169c4af6c0b3c6d2c24d4ab06aca0bc4d867c069"
+        "sha256": "271e62cfb1d91401120524d0e939afc5a8776cce03da256e809d49f52698a852"
+      },
+      "compatibility": {
+        "file": "compatibility/GALE01.ini",
+        "sha256": "ee1625bffe8d712f8200955cfbb360b02dbad4d47a3c9dd8cf440c4af41bee99"
       },
       "combined": {
         "file": "combined/GALE01.ini",
-        "sha256": "35ea9f9082aa8aeabca10475169c4af6c0b3c6d2c24d4ab06aca0bc4d867c069"
+        "sha256": "878a0f09c5760699ea300ee21509300f1d22768008d315a9d027ec91cd41e437"
       }
     },
     {

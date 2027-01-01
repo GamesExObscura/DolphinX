@@ -1701,16 +1701,17 @@
         "https://www.gc-forever.com/forums/download/file.php?id=4001#GALE01_v101.txt"
       ],
       "local_definition": true,
-      "payload_sha256": "f30f694ca19646eb7b071e3cdf5d4c2e07bd8999352943c36d0cf19d4626a99d",
-      "word_lines": 3,
+      "payload_sha256": "f0be09937fb9f938682f7f96270301cc12129db106f547d0d1456dff55da1534",
+      "word_lines": 15,
       "notes": [
-        "*Dolphin wiki code (NA Version 1.01 block (our disc is v1.01; Dolphin ships only r0/r2 codes)), fetched 2026-11-08."
+        "*Checks the disc version and applies the matching lines for NA 1.00, 1.01 or 1.02.",
+        "*1.00 and 1.01 lines: Dolphin wiki. 1.02 lines: the same code moved to the 1.02 addresses by DolphinX. 1.00 has not been tested."
       ],
       "status": "creator identified",
       "generated_sources": [],
-      "has_local_modifications": false,
+      "has_local_modifications": true,
       "original_profile_notes": [],
-      "credit": "Original code by Ralf."
+      "credit": "Original code by Ralf; version check and 1.02 lines by DolphinX."
     },
     {
       "id": "GAME5H",

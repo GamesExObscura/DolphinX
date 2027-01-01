@@ -1,1 +1,5 @@
 *.sln text eol=crlf
+
+# Setup compares these files with the checksums in manifest.json, which were made from CRLF files.
+Data/Sys/DolphinX/Profiles/**/*.ini text eol=crlf
+Data/Sys/DolphinX/Profiles/graphics_mods/**/*.json text eol=crlf

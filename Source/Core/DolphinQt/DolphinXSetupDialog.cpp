@@ -221,7 +221,23 @@ void InstallGraphicsMods(const QJsonObject& profile, const QString& id,
     result->errors.push_back(QObject::tr("%1: graphics-mod choices could not be saved.").arg(id));
 }
 
-bool MergeProfile(Common::IniFile* current, const Common::IniFile& incoming, InstallResult* result)
+// Swaps the lines of one code for the lines of another and leaves everything around it alone.
+void ReplaceBlock(std::vector<std::string>* lines, const CodeBlock& block)
+{
+  const auto begin = std::ranges::find(*lines, block.name);
+  if (begin == lines->end())
+    return;
+  const auto end = std::find_if(begin + 1, lines->end(), [](const std::string& line) {
+    return !line.empty() && line.front() == '$';
+  });
+  const auto position = lines->erase(begin, end);
+  lines->insert(position, block.lines.begin(), block.lines.end());
+}
+
+// outdated holds the SHA-256 payload hashes of codes that earlier DolphinX versions installed for
+// this game and that the incoming profile corrects.
+bool MergeProfile(Common::IniFile* current, const Common::IniFile& incoming,
+                  const QJsonArray& outdated, InstallResult* result)
 {
   bool changed = false;
   // Compare bodies as well as names: a user's different code with the same label is never replaced.
@@ -239,7 +255,18 @@ bool MergeProfile(Common::IniFile* current, const Common::IniFile& incoming, Ins
       const auto it = existing.find(block.name);
       if (it != existing.end())
       {
-        if (Payload(it->second) != Payload(block))
+        const std::string payload = Payload(it->second);
+        if (payload == Payload(block))
+          continue;
+        const auto hash = QCryptographicHash::hash(QByteArray::fromStdString(payload),
+                                                   QCryptographicHash::Sha256)
+                              .toHex();
+        if (outdated.contains(QString::fromLatin1(hash)))
+        {
+          ReplaceBlock(&existing_lines, block);
+          changed = true;
+        }
+        else
         {
           custom_codes.insert(section + block.name);
           ++result->custom_entries_kept;
@@ -378,7 +405,8 @@ InstallResult InstallProfiles(bool widescreen, bool compatibility)
       result.errors.push_back(QObject::tr("%1: existing settings could not be read.").arg(id));
       continue;
     }
-    if (MergeProfile(&current, source, &result))
+    const auto outdated = profile.value(QStringLiteral("replaces")).toArray();
+    if (MergeProfile(&current, source, outdated, &result))
     {
       if (QFile::exists(target) &&
           (!QDir().mkpath(backup_directory) ||

@@ -697,11 +697,12 @@ GAKE5D | Gecko | 16:9 Widescreen
   Code payload SHA-256: b32725a0628b51d61815fd81008a999740c69e9a17de32d9e7cb597970f7739a
 
 GALE01 | Gecko | 16:9 Widescreen
-  Original code by Ralf.
+  Original code by Ralf; version check and 1.02 lines by DolphinX.
   Source: Dolphin Emulator Wiki; retained game/revision/variant note below
   Source: https://www.gc-forever.com/forums/download/file.php?id=4001#GALE01_v101.txt
-  Note: Dolphin wiki code (NA Version 1.01 block (our disc is v1.01; Dolphin ships only r0/r2 codes)), fetched 2026-11-08.
-  Code payload SHA-256: f30f694ca19646eb7b071e3cdf5d4c2e07bd8999352943c36d0cf19d4626a99d
+  Note: Checks the disc version and applies the matching lines for NA 1.00, 1.01 or 1.02.
+  Note: 1.00 and 1.01 lines: Dolphin wiki. 1.02 lines: the same code moved to the 1.02 addresses by DolphinX. 1.00 has not been tested.
+  Code payload SHA-256: f0be09937fb9f938682f7f96270301cc12129db106f547d0d1456dff55da1534
 
 GAME5H | Gecko | 16:9 Widescreen
   Custom DolphinX code; original generator/repair notes retained. No individual human creator recorded.
